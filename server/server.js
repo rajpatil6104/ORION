@@ -8,6 +8,7 @@ const employeeRoutes = require('./routes/employees');
 const projectRoutes = require('./routes/projects');
 const taskRoutes = require('./routes/tasks');
 const decisionRoutes = require('./routes/decisions');
+const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use('/api/employees', employeeRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/decisions', decisionRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 // 404 for unknown API routes.
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Route not found' }));

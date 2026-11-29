@@ -12,31 +12,34 @@ analyses why things happen, predicts outcomes, and recommends actions.
 **Golden rule:** never add a feature that cannot be demonstrated with real
 data.
 
-## What is built so far — Phase 1: Backend + Database ✅
+## What is built so far — Phase 2: Frontend + Dashboard ✅
 
-- Node.js + Express REST API with a consistent response shape:
-  `{ success, data }` on success, `{ success: false, message }` on error.
-- MongoDB (only database) with all six Mongoose collections:
-  **Users, Projects, Tasks, Employees, Decisions, Predictions** —
-  validation and enums at the model layer, indexes on the fields INSIGHT
-  will aggregate.
-- Auth: register, login, JWT middleware (`protect`) and role checks
-  (`authorize`) for the three roles — **admin / manager / employee**.
-- CRUD routes for employees, projects, tasks and decisions.
-  - Task status changes recompute the project's progress %.
-  - A decision's original `reason` can never be edited — only its
-    `outcome` / `outcomeNotes` can be updated later, so Memory stays honest.
-- Seed script with believable history: 6 demo users, 12 employees,
-  **12 detailed projects** (tasks + decisions, past ~10 months) and
-  **48 historical projects** for ML training — 60 projects in total.
-- Postman collection (`ORION.postman_collection.json`) covering every
-  Phase 1 route.
+- **Phase 1 — Backend + Database:** see below (Express API, six Mongoose
+  collections, JWT auth, seed data, Postman collection).
+- **Phase 2 — React frontend + Dashboard:** React 18 + Vite, Bootstrap
+  layout, Chart.js charts, React Router with protected routes.
+  - **Login / Register** pages wired to the real JWT API; token stored in
+    `localStorage` and sent on every API call; role-aware navigation
+    (admin / manager / employee).
+  - **Dashboard (`/`)** — stat cards (active projects, tasks due in 7 days,
+    at-risk projects, decisions recorded), projects-by-status doughnut and
+    tasks-by-status bar charts from real data, at-risk project list, recent
+    decisions, upcoming deadlines. Data comes from one new endpoint,
+    `GET /api/dashboard/summary` — nothing on the page is hard-coded.
+  - **Projects (`/projects`)** — table with status badge, progress bar,
+    dates and manager; status filter; create / edit form (manager/admin);
+    delete (admin only). **Project detail** — tasks, decisions and
+    predictions tabs; add a task and move it through statuses in one click,
+    which recomputes the project's progress %.
+  - **My Tasks (`/tasks`)** — task list by status/project, "only tasks
+    assigned to me" filter, one-click status update.
+  - **Employees (`/employees`)** — grouped by team, with the open-task
+    workload count per person from the API; create / edit (manager/admin).
 
 ## What is NOT built yet (later phases — do not expect it here)
 
 | Phase | What it adds |
 |---|---|
-| Phase 2 | React frontend + Dashboard |
 | Phase 3 | CONTINUUM — decision search, similar past cases, outcome flow |
 | Phase 4 | INSIGHT — Python/Pandas analysis service |
 | Phase 5 | FORECAST — ML prediction (the `Predictions` model exists now, but no prediction routes yet) |
@@ -50,7 +53,7 @@ NOTEARS / PCMCI, multi-agent systems, Kubernetes, MLOps, Digital Twin.
 ```
 orion/
 ├── README.md
-├── package.json
+├── package.json            # backend (Express) — npm install at the root
 ├── .env.example            # copy to .env — never commit .env
 ├── ORION.postman_collection.json
 ├── server/
@@ -58,12 +61,26 @@ orion/
 │   ├── config/db.js        # MongoDB connection
 │   ├── middleware/auth.js  # protect (JWT) + authorize (roles)
 │   ├── models/             # User, Employee, Project, Task, Decision, Prediction
-│   └── routes/             # auth, employees, projects, tasks, decisions
+│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard
+├── client/                 # Phase 2 — React frontend (Vite)
+│   ├── package.json        # npm install inside client/
+│   ├── vite.config.js      # dev server :5173, proxies /api to :5000
+│   ├── index.html
+│   └── src/
+│       ├── main.jsx        # entry — Bootstrap CSS + App
+│       ├── App.jsx         # routes (protected except login/register)
+│       ├── context/AuthContext.jsx   # login state, token, role checks
+│       ├── services/api.js         # all backend calls in one place
+│       ├── components/     # Navbar, ProtectedRoute
+│       └── pages/          # Login, Register, Dashboard, Projects,
+│                           #   ProjectDetail, Tasks, Employees
 └── seed/
     └── seed.js             # demo data generator (npm run seed)
 ```
 
 ## Setup — run it locally
+
+### Backend (Phase 1)
 
 **1. Requirements:** Node.js 18+ and a MongoDB database. A MongoDB Atlas
 free cluster is enough; a local MongoDB works too.
@@ -106,7 +123,27 @@ npm start
 
 Check it is up: `GET http://localhost:5000/api/health`
 
-## API — Phase 1 routes
+### Frontend (Phase 2) — run it together with the backend
+
+In a **second terminal**, from the repo root:
+
+```bash
+cd client
+npm install
+npm run dev    # http://localhost:5173 — /api is proxied to the backend on :5000
+```
+
+Log in with a demo account above. **Phase 2 demo checkpoint:** log in,
+create a project in the UI, assign tasks to employees, and watch the
+dashboard numbers (active projects, tasks due, at-risk) change — end to
+end, no Postman.
+
+To build the production bundle: `cd client && npm run build` (output in
+`client/dist/`). If the built app is served from a different origin than
+the API, set `VITE_API_URL` in `client/.env` to the backend URL, e.g.
+`VITE_API_URL=http://localhost:5000/api`, and rebuild.
+
+## API — Phase 1 + 2 routes
 
 All routes except register/login sit behind JWT auth:
 `Authorization: Bearer <token>`.
@@ -114,6 +151,7 @@ All routes except register/login sit behind JWT auth:
 | Group | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Dashboard | `GET /api/dashboard/summary` (counts, projects/tasks by status, at-risk projects, recent decisions, upcoming deadlines) |
 | Employees | `GET / POST /api/employees`, `GET / PUT / DELETE /api/employees/:id` |
 | Projects | `GET / POST /api/projects`, `GET / PUT / DELETE /api/projects/:id`, `GET /api/projects/:id/timeline` |
 | Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=`), `GET / PUT / DELETE /api/tasks/:id` |

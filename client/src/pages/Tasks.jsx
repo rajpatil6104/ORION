@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString() : '—';
+}
+
+const NEXT_STATUS = { todo: 'in-progress', 'in-progress': 'done', done: 'todo', blocked: 'in-progress' };
+
+export default function Tasks() {
+  const { user } = useAuth();
+  const [tasks, setTasks] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [projectFilter, setProjectFilter] = useState('');
+  const [mineOnly, setMineOnly] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  function load() {
+    setLoading(true);
+    Promise.all([
+      api.listTasks({
+        ...(statusFilter ? { status: statusFilter } : {}),
+        ...(projectFilter ? { projectId: projectFilter } : {}),
+      }),
+      api.listProjects(),
+    ])
+      .then(([t, p]) => {
+        setTasks(t);
+        setProjects(p);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(load, [statusFilter, projectFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleStatus(task, nextStatus) {
+    try {
+      await api.updateTask(task._id, { status: nextStatus });
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  // "My tasks" = tasks assigned to the employee record linked to this user.
+  const visible = mineOnly && user?.employeeId
+    ? tasks.filter((t) => String(t.assignedTo?._id || t.assignedTo) === String(user.employeeId))
+    : tasks;
+
+  return (
+    <div>
+      <h1 className="h3 mb-3">My Tasks</h1>
+      {error && <div className="alert alert-danger">{error}</div>}
+
+      <div className="row g-2 mb-3">
+        <div className="col-md-3">
+          <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="todo">To do</option>
+            <option value="in-progress">In progress</option>
+            <option value="done">Done</option>
+            <option value="blocked">Blocked</option>
+          </select>
+        </div>
+        <div className="col-md-4">
+          <select className="form-select" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p._id} value={p._id}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+        {user?.employeeId && (
+          <div className="col-md-3 form-check mt-2">
+            <input
+              id="mine-only"
+              className="form-check-input"
+              type="checkbox"
+              checked={mineOnly}
+              onChange={(e) => setMineOnly(e.target.checked)}
+            />
+            <label className="form-check-label" htmlFor="mine-only">Only tasks assigned to me</label>
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <p className="text-muted">Loading tasks…</p>
+      ) : visible.length === 0 ? (
+        <p className="text-muted">No tasks match these filters.</p>
+      ) : (
+        <div className="table-responsive">
+          <table className="table align-middle">
+            <thead><tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Due</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {visible.map((t) => (
+                <tr key={t._id}>
+                  <td>{t.title}</td>
+                  <td>{t.projectId?.name || '—'}</td>
+                  <td>{t.assignedTo?.name || 'Unassigned'}</td>
+                  <td>{formatDate(t.dueDate)}</td>
+                  <td><span className="badge bg-secondary">{t.status}</span></td>
+                  <td className="text-end">
+                    <button className="btn btn-sm btn-outline-primary"
+                      onClick={() => handleStatus(t, NEXT_STATUS[t.status])}>
+                      → {NEXT_STATUS[t.status]}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,61 @@
+// All backend calls in one place (plan §3: src/services/api.js).
+// Base URL comes from VITE_API_URL; in development it is empty and the
+// Vite dev server proxies /api to the Express backend on :5000.
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
+function getToken() {
+  return localStorage.getItem('orion_token');
+}
+
+async function request(path, { method = 'GET', body, auth = true } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth && getToken()) headers.Authorization = `Bearer ${getToken()}`;
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || `Request failed (${res.status})`);
+  }
+  return data.data;
+}
+
+export const api = {
+  // Auth (Phase 1: POST /api/auth/register, /login, GET /me)
+  register: (payload) => request('/auth/register', { method: 'POST', body: payload, auth: false }),
+  login: (payload) => request('/auth/login', { method: 'POST', body: payload, auth: false }),
+  me: () => request('/auth/me'),
+
+  // Dashboard (Phase 2)
+  dashboardSummary: () => request('/dashboard/summary'),
+
+  // Projects
+  listProjects: (status) => request(`/projects${status ? `?status=${status}` : ''}`),
+  getProject: (id) => request(`/projects/${id}`),
+  getProjectTimeline: (id) => request(`/projects/${id}/timeline`),
+  createProject: (payload) => request('/projects', { method: 'POST', body: payload }),
+  updateProject: (id, payload) => request(`/projects/${id}`, { method: 'PUT', body: payload }),
+  deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
+
+  // Tasks
+  listTasks: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/tasks${q ? `?${q}` : ''}`);
+  },
+  createTask: (payload) => request('/tasks', { method: 'POST', body: payload }),
+  updateTask: (id, payload) => request(`/tasks/${id}`, { method: 'PUT', body: payload }),
+  deleteTask: (id) => request(`/tasks/${id}`, { method: 'DELETE' }),
+
+  // Employees (list includes openTasks workload per person)
+  listEmployees: () => request('/employees'),
+  createEmployee: (payload) => request('/employees', { method: 'POST', body: payload }),
+  updateEmployee: (id, payload) => request(`/employees/${id}`, { method: 'PUT', body: payload }),
+  deleteEmployee: (id) => request(`/employees/${id}`, { method: 'DELETE' }),
+
+  // Decisions — read-only here; the full CONTINUUM page is Phase 3.
+  listDecisions: (projectId) => request(`/decisions${projectId ? `?projectId=${projectId}` : ''}`),
+};
+
+export default api;
