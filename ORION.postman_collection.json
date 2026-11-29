@@ -1,702 +1,759 @@
 {
- "info": {
-  "description": "ORION \u2014 Backend + Database, Frontend + Dashboard, and Phase 3 CONTINUUM (decision search, similar past cases, outcome flow). Covers every route built so far.",
-  "name": "ORION \u2014 Phase 1",
-  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
- },
- "item": [
-  {
-   "item": [
-    {
-     "event": [
-      {
-       "listen": "test",
-       "script": {
-        "exec": [
-         "pm.test('login returns a token', function () {",
-         "    pm.response.to.have.status(200);",
-         "    var json = pm.response.json();",
-         "    pm.expect(json.success).to.eql(true);",
-         "    if (json.data && json.data.token) { pm.collectionVariables.set('token', json.data.token); }",
-         "});"
-        ],
-        "type": "text/javascript"
-       }
-      }
-     ],
-     "name": "Login (sets token)",
-     "request": {
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"email\": \"admin@orion.demo\",\n  \"password\": \"orion123\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/auth/login"
-     }
-    },
-    {
-     "name": "Register",
-     "request": {
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"name\": \"Test Manager\",\n  \"email\": \"test.manager@orion.demo\",\n  \"password\": \"orion123\",\n  \"role\": \"manager\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/auth/register"
-     }
-    },
-    {
-     "name": "Me (who is logged in)",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/auth/me"
-     }
-    }
-   ],
-   "name": "Auth"
+  "info": {
+    "description": "ORION \u2014 Backend + Database, Frontend + Dashboard, and Phase 3 CONTINUUM (decision search, similar past cases, outcome flow). Covers every route built so far.",
+    "name": "ORION \u2014 Phase 1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  {
-   "item": [
+  "item": [
     {
-     "name": "List employees",
-     "request": {
-      "auth": {
-       "bearer": [
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/employees"
-     }
-    },
-    {
-     "name": "Create employee",
-     "request": {
-      "auth": {
-       "bearer": [
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('login returns a token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    if (json.data && json.data.token) { pm.collectionVariables.set('token', json.data.token); }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "name": "Login (sets token)",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"email\": \"admin@orion.demo\",\n  \"password\": \"orion123\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Register",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"name\": \"Test Manager\",\n  \"email\": \"test.manager@orion.demo\",\n  \"password\": \"orion123\",\n  \"role\": \"manager\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Me (who is logged in)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"name\": \"Test Developer\",\n  \"email\": \"test.dev@orion.demo\",\n  \"title\": \"Backend Developer\",\n  \"skills\": [\"Node.js\"],\n  \"team\": \"Backend\",\n  \"availabilityStatus\": \"available\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/employees"
-     }
+      "name": "Auth"
     },
     {
-     "name": "Get employee by id",
-     "request": {
-      "auth": {
-       "bearer": [
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/employees/{{employeeId}}"
-     }
-    },
-    {
-     "name": "Update employee",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "List employees",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/employees"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Create employee",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"name\": \"Test Developer\",\n  \"email\": \"test.dev@orion.demo\",\n  \"title\": \"Backend Developer\",\n  \"skills\": [\"Node.js\"],\n  \"team\": \"Backend\",\n  \"availabilityStatus\": \"available\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/employees"
+          }
+        },
+        {
+          "name": "Get employee by id",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Update employee",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"availabilityStatus\": \"busy\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/employees/{{employeeId}}"
+          }
+        },
+        {
+          "name": "Delete employee",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/employees/{{employeeId}}"
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"availabilityStatus\": \"busy\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ],
-      "method": "PUT",
-      "url": "{{baseUrl}}/api/employees/{{employeeId}}"
-     }
+      "name": "Employees"
     },
     {
-     "name": "Delete employee",
-     "request": {
-      "auth": {
-       "bearer": [
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "DELETE",
-      "url": "{{baseUrl}}/api/employees/{{employeeId}}"
-     }
-    }
-   ],
-   "name": "Employees"
-  },
-  {
-   "item": [
-    {
-     "name": "List projects",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "List projects",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/projects"
-     }
-    },
-    {
-     "name": "Create project",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Create project",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"name\": \"Demo Project\",\n  \"description\": \"Created from Postman \u2014 Phase 1 checkpoint\",\n  \"status\": \"planned\",\n  \"priority\": \"high\",\n  \"startDate\": \"2026-11-29\",\n  \"plannedEndDate\": \"2027-01-29\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/projects"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Get project by id",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}"
+          }
+        },
+        {
+          "name": "Project timeline (tasks + decisions + predictions)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/timeline"
+          }
+        },
+        {
+          "name": "Update project",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"status\": \"active\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}"
+          }
+        },
+        {
+          "name": "Delete project",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}"
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"name\": \"Demo Project\",\n  \"description\": \"Created from Postman \u2014 Phase 1 checkpoint\",\n  \"status\": \"planned\",\n  \"priority\": \"high\",\n  \"startDate\": \"2026-11-29\",\n  \"plannedEndDate\": \"2027-01-29\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/projects"
-     }
+      "name": "Projects"
     },
     {
-     "name": "Get project by id",
-     "request": {
-      "auth": {
-       "bearer": [
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/projects/{{projectId}}"
-     }
-    },
-    {
-     "name": "Project timeline (tasks + decisions + predictions)",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "List tasks (by project)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tasks?projectId={{projectId}}"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/projects/{{projectId}}/timeline"
-     }
-    },
-    {
-     "name": "Update project",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Create task",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"projectId\": \"{{projectId}}\",\n  \"title\": \"First task\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"dueDate\": \"2026-12-15\",\n  \"estimatedHours\": 16\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/tasks"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Update task (mark done)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"status\": \"done\",\n  \"actualHours\": 14\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "Delete task",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}"
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"status\": \"active\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ],
-      "method": "PUT",
-      "url": "{{baseUrl}}/api/projects/{{projectId}}"
-     }
+      "name": "Tasks"
     },
     {
-     "name": "Delete project",
-     "request": {
-      "auth": {
-       "bearer": [
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "DELETE",
-      "url": "{{baseUrl}}/api/projects/{{projectId}}"
-     }
-    }
-   ],
-   "name": "Projects"
-  },
-  {
-   "item": [
-    {
-     "name": "List tasks (by project)",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "List decisions (by project)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/decisions?projectId={{projectId}}"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/tasks?projectId={{projectId}}"
-     }
-    },
-    {
-     "name": "Create task",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Create decision",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"projectId\": \"{{projectId}}\",\n  \"title\": \"Add 1 developer to the project\",\n  \"description\": \"The project is behind schedule\",\n  \"reason\": \"Deadline risk on the next milestone\",\n  \"alternativesConsidered\": [\"Extend the deadline\", \"Cut scope\"],\n  \"category\": \"resource\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{baseUrl}}/api/decisions"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Update decision outcome only",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"outcome\": \"worked\",\n  \"outcomeNotes\": \"The project caught up within 2 weeks.\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/decisions/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Delete decision",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/decisions/{{decisionId}}"
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"projectId\": \"{{projectId}}\",\n  \"title\": \"First task\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"dueDate\": \"2026-12-15\",\n  \"estimatedHours\": 16\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/tasks"
-     }
+      "name": "Decisions (CONTINUUM)"
     },
     {
-     "name": "Update task (mark done)",
-     "request": {
-      "auth": {
-       "bearer": [
+      "name": "CONTINUUM (Phase 3)",
+      "item": [
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"status\": \"done\",\n  \"actualHours\": 14\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "method": "PUT",
-      "url": "{{baseUrl}}/api/tasks/{{taskId}}"
-     }
-    },
-    {
-     "name": "Delete task",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Search decisions \u2014 keyword 'delay'",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/decisions/search?q=delay"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "DELETE",
-      "url": "{{baseUrl}}/api/tasks/{{taskId}}"
-     }
-    }
-   ],
-   "name": "Tasks"
-  },
-  {
-   "item": [
-    {
-     "name": "List decisions (by project)",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Search decisions \u2014 by category + outcome",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/decisions/search?category=resource&outcome=pending"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/decisions?projectId={{projectId}}"
-     }
-    },
-    {
-     "name": "Create decision",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Similar past cases for a project",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/decisions/similar/{{projectId}}"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"projectId\": \"{{projectId}}\",\n  \"title\": \"Add 1 developer to the project\",\n  \"description\": \"The project is behind schedule\",\n  \"reason\": \"Deadline risk on the next milestone\",\n  \"alternativesConsidered\": [\"Extend the deadline\", \"Cut scope\"],\n  \"category\": \"resource\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "method": "POST",
-      "url": "{{baseUrl}}/api/decisions"
-     }
-    },
-    {
-     "name": "Update decision outcome only",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "Closure \u2014 decisions waiting for an outcome",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/decisions/closure/{{projectId}}"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"outcome\": \"worked\",\n  \"outcomeNotes\": \"The project caught up within 2 weeks.\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "method": "PUT",
-      "url": "{{baseUrl}}/api/decisions/{{decisionId}}"
-     }
-    },
-    {
-     "name": "Delete decision",
-     "request": {
-      "auth": {
-       "bearer": [
+          "name": "List users (approver picker)",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/users"
+          }
+        },
         {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
+          "name": "Record outcome \u2014 'Did it work?'",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/decisions/{{decisionId}}",
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"outcome\": \"worked\",\n  \"outcomeNotes\": \"The project caught up within 2 weeks.\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
         }
-       ],
-       "type": "bearer"
-      },
-      "method": "DELETE",
-      "url": "{{baseUrl}}/api/decisions/{{decisionId}}"
-     }
-    }
-   ],
-   "name": "Decisions (CONTINUUM)"
-  },
-  {
-   "name": "CONTINUUM (Phase 3)",
-   "item": [
-    {
-     "name": "Search decisions \u2014 keyword 'delay'",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/decisions/search?q=delay"
-     }
-    },
-    {
-     "name": "Search decisions \u2014 by category + outcome",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/decisions/search?category=resource&outcome=pending"
-     }
-    },
-    {
-     "name": "Similar past cases for a project",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/decisions/similar/{{projectId}}"
-     }
-    },
-    {
-     "name": "Closure \u2014 decisions waiting for an outcome",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/decisions/closure/{{projectId}}"
-     }
-    },
-    {
-     "name": "List users (approver picker)",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "GET",
-      "url": "{{baseUrl}}/api/auth/users"
-     }
-    },
-    {
-     "name": "Record outcome \u2014 'Did it work?'",
-     "request": {
-      "auth": {
-       "bearer": [
-        {
-         "key": "token",
-         "type": "string",
-         "value": "{{token}}"
-        }
-       ],
-       "type": "bearer"
-      },
-      "method": "PUT",
-      "url": "{{baseUrl}}/api/decisions/{{decisionId}}",
-      "body": {
-       "mode": "raw",
-       "options": {
-        "raw": {
-         "language": "json"
-        }
-       },
-       "raw": "{\n  \"outcome\": \"worked\",\n  \"outcomeNotes\": \"The project caught up within 2 weeks.\"\n}"
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
       ]
-     }
+    },
+    {
+      "name": "INSIGHT (Phase 4)",
+      "item": [
+        {
+          "name": "Delay causes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/insight/delay-causes"
+          }
+        },
+        {
+          "name": "Performance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/insight/performance"
+          }
+        },
+        {
+          "name": "Resources",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/insight/resources"
+          }
+        },
+        {
+          "name": "One project",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/insight/project/{{projectId}}"
+          }
+        }
+      ]
     }
-   ]
-  }
- ],
- "variable": [
-  {
-   "key": "baseUrl",
-   "value": "http://localhost:5000"
-  },
-  {
-   "key": "token",
-   "value": ""
-  },
-  {
-   "key": "projectId",
-   "value": ""
-  },
-  {
-   "key": "taskId",
-   "value": ""
-  },
-  {
-   "key": "employeeId",
-   "value": ""
-  },
-  {
-   "key": "decisionId",
-   "value": ""
-  }
- ]
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    },
+    {
+      "key": "taskId",
+      "value": ""
+    },
+    {
+      "key": "employeeId",
+      "value": ""
+    },
+    {
+      "key": "decisionId",
+      "value": ""
+    }
+  ]
 }

@@ -72,6 +72,12 @@ export const api = {
   deleteDecision: (id) => request(`/decisions/${id}`, { method: 'DELETE' }),
   similarDecisions: (projectId) => request(`/decisions/similar/${projectId}`),
   closureDecisions: (projectId) => request(`/decisions/closure/${projectId}`),
+
+  // INSIGHT (Phase 4) — Python/Pandas analysis, proxied by the Node API.
+  insightDelayCauses: () => request('/insight/delay-causes'),
+  insightPerformance: () => request('/insight/performance'),
+  insightResources: () => request('/insight/resources'),
+  insightProject: (id) => request(`/insight/project/${id}`),
 };
 
 export default api;

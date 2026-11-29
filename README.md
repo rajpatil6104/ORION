@@ -12,7 +12,7 @@ analyses why things happen, predicts outcomes, and recommends actions.
 **Golden rule:** never add a feature that cannot be demonstrated with real
 data.
 
-## What is built so far — Phase 3: Memory (CONTINUUM) ✅
+## What is built so far — Phase 4: Analytics (INSIGHT) ✅
 
 - **Phase 1 — Backend + Database:** see below (Express API, six Mongoose
   collections, JWT auth, seed data, Postman collection).
@@ -62,12 +62,30 @@ data.
     `GET /api/decisions/closure/:projectId`, `GET /api/auth/users`
     (approver picker), and `?outcome=` filtering on
     `GET /api/decisions`. Postman has a new "CONTINUUM (Phase 3)" folder.
+- **Phase 4 — INSIGHT (Analytics):** the Python analysis service is live.
+  - **ml-service (Python + FastAPI + Pandas):** `GET /analyse/delay-causes`
+    (delay % split by delayReason), `GET /analyse/performance` (delayed vs
+    on-time by team / manager, average delay days, scope changes vs delay),
+    `GET /analyse/resources` (tasks completed per employee, open-task load,
+    overloaded = 5+ open tasks), `GET /analyse/project/:id` (delay days,
+    progress vs time elapsed, task and decision counts). Every analysis
+    returns one generated `insight` sentence computed from the numbers.
+  - **Node proxy:** `GET /api/insight/delay-causes`, `/performance`,
+    `/resources`, `/project/:id` (JWT protected) forward to the Python
+    service via `server/services/pythonService.js` (`ML_SERVICE_URL`,
+    default `http://127.0.0.1:8000`). If the Python service is not running,
+    the API returns a clear 503 instead of silently wrong numbers.
+  - **INSIGHT page (`/insight`):** delay-cause pie chart, performance-by-team
+    stacked bar chart, resource-load horizontal bar chart + employee load
+    table, and a per-project analyser — each chart with its generated
+    insight sentence underneath. Nothing on the page is hard-coded.
+  - Postman has a new "INSIGHT (Phase 4)" folder.
 
 ## What is NOT built yet (later phases — do not expect it here)
 
 | Phase | What it adds |
 |---|---|
-| Phase 4 | INSIGHT — Python/Pandas analysis service |
+| Phase 5 | FORECAST — ML prediction (the `Predictions` model exists now, but no prediction routes yet) |
 | Phase 5 | FORECAST — ML prediction (the `Predictions` model exists now, but no prediction routes yet) |
 | Phase 6 | DECISION STUDIO — LLM assistant + Scenario Simulator |
 
@@ -87,7 +105,12 @@ orion/
 │   ├── config/db.js        # MongoDB connection
 │   ├── middleware/auth.js  # protect (JWT) + authorize (roles)
 │   ├── models/             # User, Employee, Project, Task, Decision, Prediction
-│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard
+│   ├── services/           # pythonService.js (Phase 4 — proxy to ml-service)
+│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4)
+├── ml-service/             # Phase 4 — Python analysis service (FastAPI + Pandas)
+│   ├── app.py              # /analyse/delay-causes, /performance, /resources, /project/:id
+│   ├── requirements.txt    # fastapi, uvicorn, pymongo, pandas
+│   └── .env.example        # copy to .env — same MONGODB_URI as the backend
 ├── client/                 # Phase 2 — React frontend (Vite)
 │   ├── package.json        # npm install inside client/
 │   ├── vite.config.js      # dev server :5173, proxies /api to :5000
@@ -99,7 +122,8 @@ orion/
 │       ├── services/api.js         # all backend calls in one place
 │       ├── components/     # Navbar, ProtectedRoute, DecisionForm (Phase 3)
 │       └── pages/          # Login, Register, Dashboard, Projects,
-│                           #   ProjectDetail, Tasks, Employees, Continuum (Phase 3)
+│                           #   ProjectDetail, Tasks, Employees, Continuum (Phase 3),
+│                           #   Insight (Phase 4)
 └── seed/
     └── seed.js             # demo data generator (npm run seed)
 ```
@@ -149,9 +173,29 @@ npm start
 
 Check it is up: `GET http://localhost:5000/api/health`
 
-### Frontend (Phase 2) — run it together with the backend
+### INSIGHT service (Phase 4) — Python + Pandas
 
 In a **second terminal**, from the repo root:
+
+```bash
+cd ml-service
+python -m venv .venv
+.venv\Scripts\activate        # Windows PowerShell
+# source .venv/bin/activate   # macOS / Linux
+pip install -r requirements.txt
+copy .env.example .env        # Windows — set MONGODB_URI (same Atlas cluster as the backend)
+# cp .env.example .env        # macOS / Linux
+uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Check it is up: `GET http://127.0.0.1:8000/health`. The Node backend
+proxies `/api/insight/*` to it (`ML_SERVICE_URL` in the backend `.env`,
+default `http://127.0.0.1:8000`). If it is not running, INSIGHT returns
+a clear 503 telling you to start it.
+
+### Frontend (Phase 2) — run it together with the backend
+
+In a **third terminal**, from the repo root:
 
 ```bash
 cd client
@@ -169,7 +213,7 @@ To build the production bundle: `cd client && npm run build` (output in
 the API, set `VITE_API_URL` in `client/.env` to the backend URL, e.g.
 `VITE_API_URL=http://localhost:5000/api`, and rebuild.
 
-## API — Phase 1 + 2 routes
+## API — Phase 1–4 routes
 
 All routes except register/login sit behind JWT auth:
 `Authorization: Bearer <token>`.
@@ -182,6 +226,7 @@ All routes except register/login sit behind JWT auth:
 | Projects | `GET / POST /api/projects`, `GET / PUT / DELETE /api/projects/:id`, `GET /api/projects/:id/timeline` |
 | Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=`), `GET / PUT / DELETE /api/tasks/:id` |
 | Decisions | `GET / POST /api/decisions` (filter `?projectId=` / `?category=` / `?outcome=`), `GET / PUT / DELETE /api/decisions/:id`, `GET /api/decisions/search?q=` (keyword search), `GET /api/decisions/similar/:projectId` (similar past cases), `GET /api/decisions/closure/:projectId` (outcomes still pending on a project) |
+| INSIGHT | `GET /api/insight/delay-causes`, `GET /api/insight/performance`, `GET /api/insight/resources`, `GET /api/insight/project/:id` — all computed by the Python/Pandas service (ml-service) and proxied by Node; each returns a generated `insight` sentence |
 
 Import `ORION.postman_collection.json` into Postman to try them all —
 set the `baseUrl` and `token` collection variables first.
@@ -199,6 +244,17 @@ Banking App) — if it has decisions still pending, fill in their
 outcomes from the closure prompt. Then open CONTINUUM, search for
 "delay" and find both decisions with their reasons in under a minute,
 and open one to see its similar past cases.
+
+## Demo checkpoint 4 (Phase 4 done when this passes)
+
+With the backend, the Python service and the frontend all running, log
+in and open INSIGHT. Answer "Why are projects delayed?" from the page
+alone: point at the delay-cause pie chart and read the sentence under
+it. Then check the performance chart (delayed vs on-time by team) and
+the resource chart (who is overloaded), and analyse one project from
+the picker. **Verify the numbers are real:** change the seed data (e.g.
+give one more project a `delayReason`), re-seed, and confirm the
+percentages on the page move.
 
 ## License
 

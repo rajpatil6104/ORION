@@ -9,6 +9,7 @@ const projectRoutes = require('./routes/projects');
 const taskRoutes = require('./routes/tasks');
 const decisionRoutes = require('./routes/decisions');
 const dashboardRoutes = require('./routes/dashboard');
+const insightRoutes = require('./routes/insight');
 
 const app = express();
 
@@ -17,7 +18,7 @@ app.use(express.json());
 
 // Health route — prove the server is up (DB status is reported separately).
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, data: { status: 'ok', service: 'orion-server', phase: 1 } });
+  res.json({ success: true, data: { status: 'ok', service: 'orion-server', phase: 4 } });
 });
 
 app.use('/api/auth', authRoutes);
@@ -26,6 +27,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/decisions', decisionRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/insight', insightRoutes);
 
 // 404 for unknown API routes.
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
@@ -40,7 +42,7 @@ const PORT = process.env.PORT || 5000;
 
 connectDB()
   .then(() => {
-    app.listen(PORT, () => console.log(`ORION server running on port ${PORT} (Phase 1)`));
+    app.listen(PORT, () => console.log(`ORION server running on port ${PORT} (Phase 4)`));
   })
   .catch((err) => {
     console.error('Failed to start ORION server:', err.message);
