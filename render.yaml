@@ -1,0 +1,49 @@
+# ORION — Render deployment (Blueprint).
+# In the Render dashboard: New → Blueprint → connect the rajpatil6104/ORION
+# repo. Render creates both services below from this file. Variables marked
+# sync: false must be filled in in the Render dashboard (never commit them).
+# Deploy order: 1) MongoDB Atlas (see README "Deployment"), 2) apply this
+# Blueprint, 3) set ML_SERVICE_URL on orion-api to the ml-service URL
+# (https://orion-ml-service.onrender.com) once it exists, 4) deploy the
+# frontend on Vercel with VITE_API_URL pointing at orion-api.
+services:
+  - type: web
+    name: orion-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRE
+        value: 7d
+      - key: ML_SERVICE_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_API_URL
+        value: https://api.openai.com/v1/chat/completions
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+
+  - type: web
+    name: orion-ml-service
+    runtime: python
+    plan: free
+    rootDir: ml-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: orion

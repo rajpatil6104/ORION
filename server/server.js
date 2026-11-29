@@ -15,7 +15,14 @@ const studioRoutes = require('./routes/studio');
 
 const app = express();
 
-app.use(cors());
+// CORS — in production set CLIENT_URL to the deployed frontend origin
+// (comma-separated list allowed), e.g. https://orion.vercel.app.
+// Without it, any origin is allowed (development default).
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
 app.use(express.json());
 
 // Health route — prove the server is up (DB status is reported separately).

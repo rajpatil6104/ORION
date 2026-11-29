@@ -146,6 +146,7 @@ following were decided against in the plan and stay out:
 ```
 orion/
 ├── README.md
+├── render.yaml           # Render Blueprint — orion-api + orion-ml-service (see Deployment)
 ├── package.json            # backend (Express) — npm install at the root
 ├── .env.example            # copy to .env — never commit .env
 ├── ORION.postman_collection.json
@@ -158,6 +159,7 @@ orion/
 │   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4), forecast + studio (Phases 5–6)
 ├── ml-service/             # Phases 4–6 — Python service (FastAPI + Pandas + Scikit-Learn/XGBoost)
 │   ├── app.py              # /analyse/* (Phase 4), /predict/* (Phase 5)
+│   ├── runtime.txt         # Python 3.12 (Render)
 │   ├── features.py         # feature extraction + rule-based baseline (Phase 5)
 │   ├── train.py            # model training — run to create models/ (Phase 5)
 │   ├── models/             # metrics.json (committed); *.pkl models (regenerated, not committed)
@@ -165,6 +167,7 @@ orion/
 │   └── .env.example        # copy to .env — same MONGODB_URI as the backend
 ├── client/                 # Phase 2 — React frontend (Vite)
 │   ├── package.json        # npm install inside client/
+│   ├── vercel.json         # Vercel config — Vite build, dist, SPA rewrite (Root Directory: client)
 │   ├── vite.config.js      # dev server :5173, proxies /api to :5000
 │   ├── index.html
 │   └── src/
@@ -293,6 +296,87 @@ To build the production bundle: `cd client && npm run build` (output in
 `client/dist/`). If the built app is served from a different origin than
 the API, set `VITE_API_URL` in `client/.env` to the backend URL, e.g.
 `VITE_API_URL=http://localhost:5000/api`, and rebuild.
+
+## Deployment — Render + Vercel (production)
+
+The app runs as three pieces. Deploy them in this order — each step
+needs the previous one's URL. Everything below is free-tier.
+
+### 0. MongoDB Atlas (free M0 cluster) — first
+
+1. At mongodb.com, create a free M0 cluster.
+2. Database Access → Add New Database User (save the username/password).
+3. Network Access → Add IP Address → Allow Access from Anywhere
+   (`0.0.0.0/0`) — required, because Render's IPs are not fixed.
+4. Connect → Drivers → copy the connection string and put your
+   username/password in it, e.g.
+   `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/orion?retryWrites=true&w=majority`
+5. Seed the demo data once, from your PC, before or after deploying:
+   put the same URI in the backend `.env` as `MONGODB_URI` and run
+   `npm run seed` (it clears the collections first — see `seed/seed.js`).
+
+### 1. Backend + Python service — Render (Blueprint)
+
+In the Render dashboard: New → Blueprint → connect the
+`rajpatil6104/ORION` repo. Render reads `render.yaml` at the repo root
+and creates two free web services:
+
+| Service | What it runs | Start command |
+|---|---|---|
+| `orion-api` | Node/Express backend (`server/server.js`) | `node server/server.js` |
+| `orion-ml-service` | Python/FastAPI (`ml-service/app.py`) | `uvicorn app:app --host 0.0.0.0 --port $PORT` |
+
+Set these environment variables in the Render dashboard (never commit
+them — `render.yaml` marks them `sync: false`):
+
+| Service | Variable | Value |
+|---|---|---|
+| `orion-api` | `MONGODB_URI` | Atlas connection string from step 0 |
+| `orion-api` | `JWT_SECRET` | a long random string (generate a fresh one) |
+| `orion-api` | `JWT_EXPIRE` | `7d` |
+| `orion-api` | `ML_SERVICE_URL` | `https://orion-ml-service.onrender.com` (set after the ml-service exists) |
+| `orion-api` | `CLIENT_URL` | the Vercel URL from step 2, e.g. `https://orion.vercel.app` |
+| `orion-api` | `LLM_API_KEY` | optional — leave empty for the templated Decision Studio fallback |
+| `orion-ml-service` | `MONGODB_URI` | same Atlas string as the backend |
+| `orion-ml-service` | `MONGODB_DB` | `orion` |
+
+Notes: the backend listens on Render's `PORT` (no code change needed)
+and `/api/health` is the health check. The ml-service has no auth on
+`/analyse` and `/predict` by design — it is an internal service; only
+the Node API (JWT-protected) should be public. Trained `.pkl` models
+are not in the repo: after the first seed, open the ml-service's Shell
+in Render and run `python train.py`, then restart the service, so
+FORECAST uses the trained models instead of the rule-based baseline.
+Render's free tier sleeps after inactivity — the first request after a
+pause takes ~30–60 s to wake up.
+
+### 2. Frontend — Vercel
+
+1. In the Vercel dashboard: Add New → Project → import
+   `rajpatil6104/ORION`.
+2. Set **Root Directory** to `client` (the frontend lives there, not at
+   the repo root). Framework: Vite. Build Command: `npm run build`.
+   Output Directory: `dist`. (`client/vercel.json` carries the same
+   settings plus the SPA rewrite, so React Router routes work on
+   refresh.)
+3. Environment variable: `VITE_API_URL` =
+   `https://orion-api.onrender.com/api` — the Render backend URL **with
+   the `/api` suffix**. Vercel bakes this in at build time, so set it
+   before the first deploy (or redeploy after changing it).
+4. Deploy. The app is live at `https://<project>.vercel.app`.
+
+Then set `CLIENT_URL` on `orion-api` to that Vercel URL (step 1 table)
+and redeploy the backend, so CORS allows the frontend origin.
+
+### Deploy checklist
+
+- [ ] Atlas cluster + user + `0.0.0.0/0` network access; demo data seeded
+- [ ] Render Blueprint applied; both services green (`/api/health`,
+      ml-service `/health`)
+- [ ] `ML_SERVICE_URL` set on `orion-api`; `CLIENT_URL` set to the Vercel URL
+- [ ] Vercel project (Root Directory `client`) with `VITE_API_URL` set; site loads
+- [ ] Log in at the Vercel URL with `admin@orion.demo` / `orion123`
+      (after seeding) and open Dashboard → INSIGHT → FORECAST → Studio
 
 ## API — Phase 1–6 routes
 
