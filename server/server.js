@@ -1,0 +1,48 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const connectDB = require('./config/db');
+
+const authRoutes = require('./routes/auth');
+const employeeRoutes = require('./routes/employees');
+const projectRoutes = require('./routes/projects');
+const taskRoutes = require('./routes/tasks');
+const decisionRoutes = require('./routes/decisions');
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+// Health route — prove the server is up (DB status is reported separately).
+app.get('/api/health', (req, res) => {
+  res.json({ success: true, data: { status: 'ok', service: 'orion-server', phase: 1 } });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/decisions', decisionRoutes);
+
+// 404 for unknown API routes.
+app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
+
+// Consistent error shape: { success: false, message }.
+app.use((err, req, res, _next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ success: false, message: err.message || 'Server error' });
+});
+
+const PORT = process.env.PORT || 5000;
+
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => console.log(`ORION server running on port ${PORT} (Phase 1)`));
+  })
+  .catch((err) => {
+    console.error('Failed to start ORION server:', err.message);
+    process.exit(1);
+  });
+
+module.exports = app;
