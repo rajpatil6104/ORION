@@ -1,6 +1,28 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const NAV_LINKS = [
+  { to: '/', label: 'Dashboard', end: true },
+  { to: '/projects', label: 'Projects' },
+  { to: '/continuum', label: 'CONTINUUM' },
+  { to: '/insight', label: 'INSIGHT' },
+  { to: '/forecast', label: 'FORECAST' },
+  { to: '/studio', label: 'Decision Studio' },
+  { to: '/tasks', label: 'My Tasks' },
+  { to: '/employees', label: 'Employees' },
+];
+
+function initials(name) {
+  if (!name) return '?';
+  return name
+    .split(' ')
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -11,11 +33,12 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <nav className="navbar navbar-expand-lg navbar-dark orion-nav sticky-top">
       <div className="container">
-        <Link className="navbar-brand fw-bold" to="/">
+        <Link className="navbar-brand orion-brand" to="/">
+          <span className="orion-mark" aria-hidden="true" />
           ORION
-          <span className="fw-normal text-secondary ms-2 small d-none d-md-inline">
+          <span className="orion-tagline d-none d-xl-inline">
             Remember. Analyze. Predict. Decide.
           </span>
         </Link>
@@ -32,34 +55,19 @@ export default function Navbar() {
         </button>
         <div className="collapse navbar-collapse" id="orionNav">
           <ul className="navbar-nav me-auto">
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/">Dashboard</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/projects">Projects</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/continuum">CONTINUUM</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/insight">INSIGHT</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/forecast">FORECAST</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/studio">Decision Studio</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/tasks">My Tasks</NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/employees">Employees</NavLink>
-            </li>
+            {NAV_LINKS.map((link) => (
+              <li className="nav-item" key={link.to}>
+                <NavLink className="nav-link" to={link.to} end={link.end}>
+                  {link.label}
+                </NavLink>
+              </li>
+            ))}
           </ul>
           {user && (
-            <span className="navbar-text me-3">
-              {user.name} <span className="badge bg-secondary ms-1">{user.role}</span>
+            <span className="orion-user-chip me-3">
+              <span className="orion-avatar" aria-hidden="true">{initials(user.name)}</span>
+              <span className="d-none d-sm-inline">{user.name}</span>
+              <span className="badge bg-secondary">{user.role}</span>
             </span>
           )}
           <button className="btn btn-outline-light btn-sm" onClick={handleLogout}>

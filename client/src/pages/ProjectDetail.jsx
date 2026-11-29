@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import DecisionForm from '../components/DecisionForm';
 
@@ -105,7 +107,7 @@ export default function ProjectDetail() {
     }
   }
 
-  if (loading) return <p className="text-muted">Loading project…</p>;
+  if (loading) return <LoadingState message="Loading project…" />;
   if (error) return <div className="alert alert-danger">{error}</div>;
   if (!data) return null;
 
@@ -114,16 +116,21 @@ export default function ProjectDetail() {
 
   return (
     <div>
-      <Link to="/projects" className="small">← All projects</Link>
-      <h1 className="h3 mt-2 mb-1">{project.name}</h1>
-      <p className="text-muted">
-        {project.description || 'No description.'}
-        <span className="d-block small mt-1">
-          {project.status} · {project.priority} priority · {project.progress}% complete ·{' '}
-          {formatDate(project.startDate)} → {formatDate(project.plannedEndDate)} · Manager:{' '}
-          {project.managerId?.name || '—'}
-        </span>
-      </p>
+      <Link to="/projects" className="small fw-semibold">← All projects</Link>
+      <PageHeader
+        eyebrow="Project"
+        title={project.name}
+        subtitle={
+          <>
+            {project.description || 'No description.'}
+            <span className="d-block small mt-1">
+              {project.status} · {project.priority} priority · {project.progress}% complete ·{' '}
+              {formatDate(project.startDate)} → {formatDate(project.plannedEndDate)} · Manager:{' '}
+              {project.managerId?.name || '—'}
+            </span>
+          </>
+        }
+      />
       <div className="progress mb-4" role="progressbar" aria-valuenow={project.progress} aria-valuemin="0" aria-valuemax="100">
         <div className="progress-bar" style={{ width: `${project.progress}%` }} />
       </div>

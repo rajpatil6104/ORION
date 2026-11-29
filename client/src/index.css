@@ -1,11 +1,652 @@
-body {
-  background-color: #f8f9fa;
+/* ==========================================================================
+   ORION — Design system
+   Palette: deep navy (brand / structure) + teal (action / accent) on a
+   soft slate background. Inter for UI text; system stack as fallback.
+   Everything below is visual only — no layout or data logic lives here.
+   ========================================================================== */
+
+:root {
+  --orion-navy: #0c2340;
+  --orion-navy-2: #123a5c;
+  --orion-navy-3: #1b4f72;
+  --orion-teal: #0ea5a4;
+  --orion-teal-dark: #0b7f7e;
+  --orion-teal-soft: #e6f5f4;
+  --orion-amber: #d97706;
+  --orion-amber-soft: #fef3e2;
+  --orion-red: #dc2626;
+  --orion-red-soft: #fdecec;
+  --orion-green: #15803d;
+  --orion-green-soft: #e8f5ec;
+  --orion-blue: #2563eb;
+  --orion-blue-soft: #e8effd;
+  --orion-bg: #f2f5f8;
+  --orion-surface: #ffffff;
+  --orion-ink: #16283c;
+  --orion-muted: #5b6b7d;
+  --orion-border: #e2e8f0;
+  --orion-radius: 0.875rem;
+  --orion-shadow: 0 1px 2px rgba(12, 35, 64, 0.06), 0 4px 16px rgba(12, 35, 64, 0.06);
+  --orion-shadow-lg: 0 2px 6px rgba(12, 35, 64, 0.08), 0 12px 32px rgba(12, 35, 64, 0.12);
+
+  /* Bootstrap theme hooks — keeps every Bootstrap component on-palette. */
+  --bs-primary: #0b7f7e;
+  --bs-primary-rgb: 11, 127, 126;
+  --bs-link-color: #0b7f7e;
+  --bs-link-hover-color: #095f5e;
+  --bs-body-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bs-body-color: #16283c;
+  --bs-body-bg: #f2f5f8;
+  --bs-border-radius: 0.75rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-border-radius-sm: 0.5rem;
 }
 
-.navbar-brand {
-  letter-spacing: 0.05em;
+html {
+  -webkit-text-size-adjust: 100%;
 }
+
+body {
+  background-color: var(--orion-bg);
+  color: var(--orion-ink);
+  font-family: var(--bs-body-font-family);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--orion-navy);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+a {
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ */
+/* App shell                                                           */
+/* ------------------------------------------------------------------ */
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1;
+  padding-top: 1.75rem;
+  padding-bottom: 2.5rem;
+}
+
+.app-footer {
+  border-top: 1px solid var(--orion-border);
+  background: var(--orion-surface);
+  color: var(--orion-muted);
+  padding: 1rem 0 1.25rem;
+  font-size: 0.85rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Navbar                                                              */
+/* ------------------------------------------------------------------ */
+
+.orion-nav {
+  background: linear-gradient(100deg, var(--orion-navy) 0%, var(--orion-navy-2) 60%, #155e63 100%);
+  box-shadow: 0 2px 12px rgba(12, 35, 64, 0.35);
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.orion-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #fff !important;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  font-size: 1.05rem;
+}
+.orion-brand:hover {
+  text-decoration: none;
+  color: #fff !important;
+}
+
+.orion-mark {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--orion-teal);
+  position: relative;
+  background: radial-gradient(circle at 35% 35%, #2dd4bf 0%, #0ea5a4 55%, #0b7f7e 100%);
+}
+.orion-mark::after {
+  content: '';
+  position: absolute;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #fff;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+}
+.orion-mark::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.orion-tagline {
+  color: rgba(255, 255, 255, 0.65);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  font-size: 0.8rem;
+}
+
+.orion-nav .navbar-nav .nav-link {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.7rem;
+  margin: 0 0.1rem;
+  border-radius: 999px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.orion-nav .navbar-nav .nav-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  text-decoration: none;
+}
+.orion-nav .navbar-nav .nav-link.active {
+  color: #fff;
+  background: rgba(14, 165, 164, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.55);
+}
+
+.orion-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.orion-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--orion-teal);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex: 0 0 2rem;
+}
+
+.orion-nav .btn-outline-light {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.orion-nav .btn-outline-light:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* ------------------------------------------------------------------ */
+/* Page headers                                                        */
+/* ------------------------------------------------------------------ */
+
+.page-header {
+  margin-bottom: 1.5rem;
+}
+
+.page-header__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orion-teal-dark);
+  margin-bottom: 0.3rem;
+}
+
+.page-header h1 {
+  font-size: 1.7rem;
+  margin-bottom: 0.25rem;
+}
+
+.page-header__subtitle {
+  color: var(--orion-muted);
+  margin-bottom: 0;
+  max-width: 46rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Cards                                                               */
+/* ------------------------------------------------------------------ */
 
 .card {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--orion-border);
+  border-radius: var(--orion-radius);
+  box-shadow: var(--orion-shadow);
+  background: var(--orion-surface);
+}
+
+.card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--orion-border);
+  padding: 0.9rem 1.25rem;
+  font-weight: 700;
+  color: var(--orion-navy);
+}
+
+.card-title {
+  color: var(--orion-navy);
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.card-body .card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chart-card .card-body {
+  padding: 1.25rem 1.25rem 1rem;
+}
+
+/* Stat cards */
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--stat-accent, var(--orion-teal));
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--orion-shadow-lg);
+}
+.stat-card--teal { --stat-accent: var(--orion-teal); }
+.stat-card--blue { --stat-accent: var(--orion-blue); }
+.stat-card--red { --stat-accent: var(--orion-red); }
+.stat-card--amber { --stat-accent: var(--orion-amber); }
+.stat-card--green { --stat-accent: var(--orion-green); }
+
+.stat-card .stat-value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--orion-navy);
+  letter-spacing: -0.02em;
+}
+.stat-card .stat-label {
+  color: var(--orion-muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+.stat-card .stat-link {
+  color: inherit;
+}
+.stat-card .stat-link:hover {
+  text-decoration: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tables                                                              */
+/* ------------------------------------------------------------------ */
+
+.table {
+  --bs-table-color: var(--orion-ink);
+  margin-bottom: 0;
+}
+.table thead th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--orion-muted);
+  border-bottom: 2px solid var(--orion-border);
+  padding: 0.65rem 0.75rem;
+  white-space: nowrap;
+}
+.table tbody td {
+  vertical-align: middle;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid #eef2f6;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* ------------------------------------------------------------------ */
+/* Badges — soft, pill-shaped                                          */
+/* ------------------------------------------------------------------ */
+
+.badge {
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.32em 0.65em;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+}
+.badge.bg-success { background-color: var(--orion-green-soft) !important; color: var(--orion-green) !important; }
+.badge.bg-danger { background-color: var(--orion-red-soft) !important; color: var(--orion-red) !important; }
+.badge.bg-warning { background-color: var(--orion-amber-soft) !important; color: #92400e !important; }
+.badge.bg-info { background-color: var(--orion-blue-soft) !important; color: var(--orion-blue) !important; }
+.badge.bg-secondary { background-color: #eef2f6 !important; color: var(--orion-muted) !important; }
+.badge.bg-primary { background-color: var(--orion-teal-soft) !important; color: var(--orion-teal-dark) !important; }
+.badge.bg-light { background-color: #eef2f6 !important; color: var(--orion-muted) !important; }
+
+/* Role badge inside the dark navbar keeps a solid look */
+.orion-nav .badge.bg-secondary {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Buttons, forms, progress                                            */
+/* ------------------------------------------------------------------ */
+
+.btn {
+  font-weight: 600;
+  border-radius: 0.65rem;
+  padding: 0.5rem 1.05rem;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.btn-primary {
+  background-color: var(--orion-teal-dark);
+  border-color: var(--orion-teal-dark);
+  box-shadow: 0 1px 3px rgba(11, 127, 126, 0.35);
+}
+.btn-primary:hover, .btn-primary:focus {
+  background-color: #095f5e;
+  border-color: #095f5e;
+}
+.btn-outline-primary {
+  color: var(--orion-teal-dark);
+  border-color: rgba(11, 127, 126, 0.45);
+}
+.btn-outline-primary:hover {
+  background-color: var(--orion-teal-dark);
+  border-color: var(--orion-teal-dark);
+}
+.btn-outline-secondary {
+  color: var(--orion-muted);
+  border-color: var(--orion-border);
+  background: #fff;
+}
+.btn-outline-secondary:hover {
+  color: var(--orion-navy);
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+.btn-sm {
+  padding: 0.32rem 0.7rem;
+  font-size: 0.83rem;
+}
+
+.form-control, .form-select {
+  border: 1px solid #d5dde6;
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.8rem;
+  background-color: #fff;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--orion-teal);
+  box-shadow: 0 0 0 0.2rem rgba(14, 165, 164, 0.18);
+}
+.form-label {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--orion-navy);
+  margin-bottom: 0.35rem;
+}
+.form-check-input:checked {
+  background-color: var(--orion-teal-dark);
+  border-color: var(--orion-teal-dark);
+}
+
+.progress {
+  height: 0.55rem;
+  background: #e8eef4;
+  border-radius: 999px;
+}
+.progress-bar {
+  background: linear-gradient(90deg, var(--orion-teal), #2dd4bf);
+  border-radius: 999px;
+}
+
+.nav-tabs {
+  border-bottom: 1px solid var(--orion-border);
+}
+.nav-tabs .nav-link {
+  color: var(--orion-muted);
+  font-weight: 600;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.6rem 1rem;
+}
+.nav-tabs .nav-link:hover {
+  color: var(--orion-navy);
+  border-bottom-color: #cbd5e1;
+}
+.nav-tabs .nav-link.active {
+  color: var(--orion-teal-dark);
+  border-bottom-color: var(--orion-teal);
+  background: transparent;
+}
+
+.list-group-item {
+  border-color: #eef2f6;
+  padding: 0.8rem 1.25rem;
+}
+.list-group-item:first-child {
+  border-top: 0;
+}
+
+.alert {
+  border-radius: 0.75rem;
+  border-width: 1px;
+}
+.alert-danger {
+  background: var(--orion-red-soft);
+  border-color: #f5c6c6;
+  color: #7f1d1d;
+}
+.alert-info {
+  background: var(--orion-blue-soft);
+  border-color: #bfd3f8;
+  color: #1e3a5f;
+}
+.alert-success {
+  background: var(--orion-green-soft);
+  border-color: #bfe3c8;
+  color: #14532d;
+}
+.alert-warning {
+  background: var(--orion-amber-soft);
+  border-color: #f3d9a8;
+  color: #78350f;
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading & empty states                                              */
+/* ------------------------------------------------------------------ */
+
+.orion-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 4rem 1rem;
+  color: var(--orion-muted);
+}
+.orion-loading .spinner-border {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--orion-teal-dark);
+  border-width: 0.22em;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2.25rem 1.5rem;
+  color: var(--orion-muted);
+}
+.empty-state__icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--orion-teal-soft);
+  color: var(--orion-teal-dark);
+  font-weight: 800;
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+.empty-state__title {
+  color: var(--orion-navy);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+/* Insight sentences under charts */
+.insight-note {
+  background: var(--orion-teal-soft);
+  border-left: 3px solid var(--orion-teal);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.88rem;
+  color: #134e4a;
+}
+
+/* ------------------------------------------------------------------ */
+/* Auth pages                                                          */
+/* ------------------------------------------------------------------ */
+
+.auth-wrap {
+  min-height: calc(100vh - 220px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+.auth-card {
+  border: 1px solid var(--orion-border);
+  border-radius: 1.1rem;
+  box-shadow: var(--orion-shadow-lg);
+  overflow: hidden;
+}
+.auth-brand {
+  text-align: center;
+  padding: 1.75rem 1.5rem 0;
+}
+.auth-brand__mark {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--orion-teal);
+  background: radial-gradient(circle at 35% 35%, #2dd4bf 0%, #0ea5a4 55%, #0b7f7e 100%);
+  margin: 0 auto 0.75rem;
+  position: relative;
+}
+.auth-brand__mark::after {
+  content: '';
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: #fff;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.3);
+}
+.auth-brand h1 {
+  font-size: 1.5rem;
+  letter-spacing: 0.14em;
+  margin-bottom: 0.2rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Misc                                                                */
+/* ------------------------------------------------------------------ */
+
+.text-muted {
+  color: var(--orion-muted) !important;
+}
+
+code {
+  color: var(--orion-teal-dark);
+  background: var(--orion-teal-soft);
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  font-size: 0.85em;
+}
+
+.input-group .btn {
+  border-radius: 0 0.65rem 0.65rem 0;
+}
+.input-group .form-control {
+  border-radius: 0.65rem 0 0 0.65rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--orion-teal);
+  outline-offset: 2px;
+}
+
+/* Charts should never overflow their card on small screens */
+.chart-wrap {
+  position: relative;
+  height: 260px;
+}
+.chart-wrap--tall {
+  height: 300px;
+}
+
+@media (max-width: 767px) {
+  .app-main {
+    padding-top: 1.25rem;
+  }
+  .page-header h1 {
+    font-size: 1.45rem;
+  }
+  .stat-card .stat-value {
+    font-size: 1.6rem;
+  }
+  .orion-tagline {
+    display: none;
+  }
+  .orion-nav .navbar-nav .nav-link {
+    padding: 0.55rem 0.8rem;
+  }
+  .chart-wrap {
+    height: 220px;
+  }
 }

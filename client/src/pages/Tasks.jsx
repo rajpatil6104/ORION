@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
+import EmptyState from '../components/EmptyState';
 import { useAuth } from '../context/AuthContext';
 
 function formatDate(value) {
@@ -53,7 +56,11 @@ export default function Tasks() {
 
   return (
     <div>
-      <h1 className="h3 mb-3">My Tasks</h1>
+      <PageHeader
+        eyebrow="Manage"
+        title="My Tasks"
+        subtitle="Tasks assigned to you and your team — update status in one click."
+      />
       {error && <div className="alert alert-danger">{error}</div>}
 
       <div className="row g-2 mb-3">
@@ -89,9 +96,9 @@ export default function Tasks() {
       </div>
 
       {loading ? (
-        <p className="text-muted">Loading tasks…</p>
+        <LoadingState message="Loading tasks…" />
       ) : visible.length === 0 ? (
-        <p className="text-muted">No tasks match these filters.</p>
+        <EmptyState icon="○" title="No tasks match these filters" hint="Try clearing a filter or picking a different project." />
       ) : (
         <div className="table-responsive">
           <table className="table align-middle">

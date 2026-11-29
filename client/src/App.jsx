@@ -18,9 +18,10 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Navbar />
-        <main className="container pb-5">
-          <Routes>
+        <div className="app-shell">
+          <Navbar />
+          <main className="container app-main">
+            <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
@@ -34,10 +35,16 @@ export default function App() {
             <Route path="/employees" element={<ProtectedRoute><Employees /></ProtectedRoute>} />
             <Route path="*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           </Routes>
-        </main>
-        <footer className="text-center text-muted small pb-3">
-          ORION — Organizational Intelligence Platform · Remember. Analyze. Predict. Decide.
-        </footer>
+          </main>
+          <footer className="app-footer">
+            <div className="container d-flex justify-content-between flex-wrap gap-2">
+              <span>
+                <strong>ORION</strong> — Organizational Intelligence Platform
+              </span>
+              <span>Remember. Analyze. Predict. Decide.</span>
+            </div>
+          </footer>
+        </div>
       </BrowserRouter>
     </AuthProvider>
   );

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
 
 export default function DecisionStudio() {
   const [projects, setProjects] = useState([]);
@@ -58,19 +60,17 @@ export default function DecisionStudio() {
     setSimulation(null);
   }, [projectId]);
 
-  if (loading) return <p className="text-muted">Loading Decision Studio…</p>;
+  if (loading) return <LoadingState message="Loading Decision Studio…" />;
 
   const rec = result?.recommendation;
 
   return (
     <div>
-      <h1 className="h3 mb-1">DECISION STUDIO — Recommendations</h1>
-      <p className="text-muted mb-4">
-        One AI assistant: it answers from this project&apos;s real data — its FORECAST,
-        its INSIGHT summary and similar past decisions from Memory. If the LLM API
-        is unavailable, it falls back to a templated recommendation built from the
-        same data — never a generic answer.
-      </p>
+      <PageHeader
+        eyebrow="Decide"
+        title="DECISION STUDIO — Recommendations"
+        subtitle="One AI assistant: it answers from this project's real data — its FORECAST, its INSIGHT summary and similar past decisions from Memory. If the LLM API is unavailable, it falls back to a templated recommendation built from the same data — never a generic answer."
+      />
 
       {error && <div className="alert alert-danger">{error}</div>}
 

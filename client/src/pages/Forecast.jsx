@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
 
 function riskBadge(risk) {
   return risk === 'high'
@@ -56,18 +58,17 @@ export default function Forecast() {
     api.forecastHistory(projectId).then(setHistory).catch(() => {});
   }, [projectId]);
 
-  if (loading) return <p className="text-muted">Loading FORECAST…</p>;
+  if (loading) return <LoadingState message="Loading FORECAST…" />;
 
   const selected = projects.find((p) => p._id === projectId);
 
   return (
     <div>
-      <h1 className="h3 mb-1">FORECAST — Prediction</h1>
-      <p className="text-muted mb-4">
-        Success probability, risk level and completion time for a project — from the
-        rule-based baseline first, then the trained ML models. Every prediction is
-        saved, so predicted vs actual can be compared later.
-      </p>
+      <PageHeader
+        eyebrow="Predict"
+        title="FORECAST — Prediction"
+        subtitle="Success probability, risk level and completion time for a project — from the rule-based baseline first, then the trained ML models. Every prediction is saved, so predicted vs actual can be compared later."
+      />
 
       {error && <div className="alert alert-danger">{error}</div>}
 

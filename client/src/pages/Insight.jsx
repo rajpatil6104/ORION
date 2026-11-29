@@ -11,10 +11,12 @@ import {
   Tooltip,
 } from 'chart.js';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Title, Tooltip, Legend);
 
-const CAUSE_COLOURS = ['#dc3545', '#fd7e14', '#0d6efd', '#6c757d', '#ffc107'];
+const CAUSE_COLOURS = ['#dc2626', '#d97706', '#2563eb', '#94a3b8', '#eab308'];
 
 export default function Insight() {
   const [delay, setDelay] = useState(null);
@@ -54,11 +56,11 @@ export default function Insight() {
       .catch((err) => setError(err.message));
   }, [projectId]);
 
-  if (loading) return <p className="text-muted">Loading INSIGHT…</p>;
+  if (loading) return <LoadingState message="Loading INSIGHT…" />;
   if (error) {
     return (
       <div>
-        <h1 className="h3 mb-3">INSIGHT — Analysis</h1>
+        <PageHeader eyebrow="Analyse" title="INSIGHT — Analysis" />
         <div className="alert alert-danger">{error}</div>
         <p className="text-muted">
           INSIGHT is computed by the Python analysis service. If the message says it is not
@@ -72,11 +74,11 @@ export default function Insight() {
 
   return (
     <div>
-      <h1 className="h3 mb-1">INSIGHT — Analysis</h1>
-      <p className="text-muted mb-4">
-        Why are projects delayed? Every number below is computed from the real project, task
-        and decision data — change the data and the numbers move.
-      </p>
+      <PageHeader
+        eyebrow="Analyse"
+        title="INSIGHT — Analysis"
+        subtitle="Why are projects delayed? Every number below is computed from the real project, task and decision data — change the data and the numbers move."
+      />
 
       <div className="row g-4">
         <div className="col-lg-6">
@@ -97,7 +99,7 @@ export default function Insight() {
               ) : (
                 <p className="text-muted">No delayed project with a recorded delay reason.</p>
               )}
-              <p className="text-muted mt-3 mb-0">{delay?.insight}</p>
+              <p className="insight-note mt-3 mb-0">{delay?.insight}</p>
               <p className="small text-muted mb-0">
                 {delay?.delayedProjects} delayed of {delay?.totalProjects} projects
                 {delay?.delayedWithKnownReason !== undefined &&
@@ -119,12 +121,12 @@ export default function Insight() {
                       {
                         label: 'On time',
                         data: performance.byTeam.map((t) => t.total - t.delayed),
-                        backgroundColor: '#198754',
+                        backgroundColor: '#15803d',
                       },
                       {
                         label: 'Delayed',
                         data: performance.byTeam.map((t) => t.delayed),
-                        backgroundColor: '#dc3545',
+                        backgroundColor: '#dc2626',
                       },
                     ],
                   }}
@@ -136,7 +138,7 @@ export default function Insight() {
               ) : (
                 <p className="text-muted">No project data yet.</p>
               )}
-              <p className="text-muted mt-3 mb-0">{performance?.insight}</p>
+              <p className="insight-note mt-3 mb-0">{performance?.insight}</p>
               <p className="small text-muted mb-0">
                 Tasks: {performance?.tasks?.done} of {performance?.tasks?.total} done
                 ({performance?.tasks?.completionPct}%)
@@ -157,12 +159,12 @@ export default function Insight() {
                       {
                         label: 'Open tasks',
                         data: topLoaded.map((e) => e.openTasks),
-                        backgroundColor: '#dc3545',
+                        backgroundColor: '#dc2626',
                       },
                       {
                         label: 'Done tasks',
                         data: topLoaded.map((e) => e.doneTasks),
-                        backgroundColor: '#198754',
+                        backgroundColor: '#15803d',
                       },
                     ],
                   }}
@@ -175,7 +177,7 @@ export default function Insight() {
               ) : (
                 <p className="text-muted">No employees in the data yet.</p>
               )}
-              <p className="text-muted mt-3 mb-0">{resources?.insight}</p>
+              <p className="insight-note mt-3 mb-0">{resources?.insight}</p>
               <div className="table-responsive mt-3">
                 <table className="table table-sm">
                   <thead>

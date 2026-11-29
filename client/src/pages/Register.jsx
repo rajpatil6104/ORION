@@ -27,12 +27,14 @@ export default function Register() {
   }
 
   return (
-    <div className="row justify-content-center">
-      <div className="col-md-5">
-        <h1 className="h3 mb-1">ORION</h1>
-        <p className="text-muted mb-4">Create an account to use the platform.</p>
-        <div className="card">
-          <div className="card-body">
+    <div className="auth-wrap">
+      <div className="auth-card card w-100" style={{ maxWidth: '27rem' }}>
+        <div className="auth-brand">
+          <div className="auth-brand__mark" aria-hidden="true" />
+          <h1>ORION</h1>
+          <p className="text-muted mb-0">Create an account to use the platform.</p>
+        </div>
+        <div className="card-body">
             <h2 className="h5 card-title">Register</h2>
             {error && <div className="alert alert-danger">{error}</div>}
             <form onSubmit={handleSubmit}>
@@ -91,7 +93,6 @@ export default function Register() {
             </p>
           </div>
         </div>
-      </div>
     </div>
   );
 }

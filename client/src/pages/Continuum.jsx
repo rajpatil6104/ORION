@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DecisionForm, { DECISION_CATEGORIES } from '../components/DecisionForm';
+import PageHeader from '../components/PageHeader';
+import LoadingState from '../components/LoadingState';
 
 const OUTCOMES = ['pending', 'worked', 'partly', 'failed'];
 
@@ -102,14 +104,15 @@ export default function Continuum() {
     }
   }
 
-  if (loading) return <p className="text-muted">Loading CONTINUUM…</p>;
+  if (loading) return <LoadingState message="Loading CONTINUUM…" />;
 
   return (
     <div>
-      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
-        <div>
-          <h1 className="h3 mb-1">CONTINUUM — Memory</h1>
-          <p className="text-muted">
+      <PageHeader
+        eyebrow="Memory"
+        title="CONTINUUM — Memory"
+        subtitle={
+          <>
             Every decision, its reason, who approved it, and whether it worked.
             {pendingCount > 0 && (
               <>
@@ -122,14 +125,14 @@ export default function Continuum() {
                 </button>
               </>
             )}
-          </p>
-        </div>
-        {canManage && (
+          </>
+        }
+        actions={canManage ? (
           <button className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
             {showForm ? 'Close form' : '+ Record a decision'}
           </button>
-        )}
-      </div>
+        ) : null}
+      />
 
       {error && <div className="alert alert-danger">{error}</div>}
       {showForm && (

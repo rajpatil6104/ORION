@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
 import { useAuth } from '../context/AuthContext';
 
 const STATUS_BADGE = {
@@ -101,14 +102,16 @@ export default function Projects() {
 
   return (
     <div>
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h1 className="h3 mb-0">Projects</h1>
-        {canManage && (
+      <PageHeader
+        eyebrow="Manage"
+        title="Projects"
+        subtitle="Every project in the organisation, with status, progress and manager."
+        actions={canManage ? (
           <button className="btn btn-primary" onClick={openCreate}>
             + New project
           </button>
-        )}
-      </div>
+        ) : null}
+      />
 
       {error && <div className="alert alert-danger">{error}</div>}
 

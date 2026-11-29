@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
 import { useAuth } from '../context/AuthContext';
 
 export default function Employees() {
@@ -83,14 +84,16 @@ export default function Employees() {
 
   return (
     <div>
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h1 className="h3 mb-0">Employees</h1>
-        {canManage && (
+      <PageHeader
+        eyebrow="Manage"
+        title="Employees"
+        subtitle="People, teams and current workload — who is free and who is overloaded."
+        actions={canManage ? (
           <button className="btn btn-primary" onClick={openCreate}>
             + New employee
           </button>
-        )}
-      </div>
+        ) : null}
+      />
       {error && <div className="alert alert-danger">{error}</div>}
 
       {showForm && (
