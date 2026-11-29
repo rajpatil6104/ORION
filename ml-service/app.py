@@ -29,9 +29,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from pymongo import MongoClient
+
+# Load ml-service/.env on local runs (Render injects env vars directly,
+# so this is a no-op there). Without this, MONGODB_URI in .env was ignored
+# and the service fell back to mongodb://127.0.0.1:27017 — the cause of the
+# "MongoDB unavailable: 127.0.0.1:27017 [WinError 10061]" error on localhost.
+load_dotenv(Path(__file__).parent / ".env")
 
 from features import FEATURES, baseline_predict, build_training_rows, extract_features
 

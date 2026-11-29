@@ -28,9 +28,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+from dotenv import load_dotenv
 from pymongo import MongoClient
 
 from features import FEATURES, build_training_rows
+
+load_dotenv(Path(__file__).parent / ".env")
 
 MONGODB_URI = os.environ.get("MONGODB_URI", "mongodb://127.0.0.1:27017/orion")
 DB_NAME = os.environ.get("MONGODB_DB", "orion")
