@@ -46,7 +46,7 @@ router.get('/:id/timeline', async (req, res) => {
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
     const [tasks, decisions, predictions] = await Promise.all([
       Task.find({ projectId: project._id }).populate('assignedTo', 'name title').sort({ dueDate: 1 }),
-      Decision.find({ projectId: project._id }).sort({ date: -1 }),
+      Decision.find({ projectId: project._id }).populate('decidedBy', 'name').populate('approvedBy', 'name').sort({ date: -1 }),
       Prediction.find({ projectId: project._id }).sort({ date: -1 }),
     ]);
     return res.json({ success: true, data: { project, tasks, decisions, predictions } });

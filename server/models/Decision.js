@@ -36,5 +36,8 @@ const decisionSchema = new mongoose.Schema(
 );
 
 decisionSchema.index({ projectId: 1, category: 1 });
+decisionSchema.index({ outcome: 1 });
+// Keyword search index for CONTINUUM (Phase 3): title / description / reason.
+decisionSchema.index({ title: 'text', description: 'text', reason: 'text' });
 
 module.exports = mongoose.model('Decision', decisionSchema);

@@ -71,4 +71,18 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/me — who is logged in (JWT required).
 router.get('/me', protect, (req, res) => res.json({ success: true, data: publicUser(req.user) }));
 
+// GET /api/auth/users — user list for pickers (e.g. decision approver).
+// Admin / manager only; returns public fields, never password hashes.
+router.get('/users', protect, async (req, res) => {
+  try {
+    if (!['admin', 'manager'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Admin or manager role required' });
+    }
+    const users = await User.find({}).select('name email role').sort({ name: 1 });
+    return res.json({ success: true, data: users.map(publicUser) });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

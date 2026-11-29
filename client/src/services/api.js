@@ -54,8 +54,24 @@ export const api = {
   updateEmployee: (id, payload) => request(`/employees/${id}`, { method: 'PUT', body: payload }),
   deleteEmployee: (id) => request(`/employees/${id}`, { method: 'DELETE' }),
 
-  // Decisions — read-only here; the full CONTINUUM page is Phase 3.
-  listDecisions: (projectId) => request(`/decisions${projectId ? `?projectId=${projectId}` : ''}`),
+  // Users — approver picker for the decision form (Phase 3).
+  listUsers: () => request('/auth/users'),
+
+  // Decisions — CONTINUUM (Phase 3): search, similar cases, closure flow.
+  listDecisions: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/decisions${q ? `?${q}` : ''}`);
+  },
+  searchDecisions: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/decisions/search${q ? `?${q}` : ''}`);
+  },
+  getDecision: (id) => request(`/decisions/${id}`),
+  createDecision: (payload) => request('/decisions', { method: 'POST', body: payload }),
+  updateDecision: (id, payload) => request(`/decisions/${id}`, { method: 'PUT', body: payload }),
+  deleteDecision: (id) => request(`/decisions/${id}`, { method: 'DELETE' }),
+  similarDecisions: (projectId) => request(`/decisions/similar/${projectId}`),
+  closureDecisions: (projectId) => request(`/decisions/closure/${projectId}`),
 };
 
 export default api;

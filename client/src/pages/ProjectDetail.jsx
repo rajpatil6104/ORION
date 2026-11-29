@@ -2,9 +2,50 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import DecisionForm from '../components/DecisionForm';
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString() : '—';
+}
+
+// Inline "Did it work?" editor — outcome + notes only; the reason is
+// deliberately not editable (Phase 3 outcome flow).
+function OutcomeEditor({ decision, onSaved, onError }) {
+  const [outcome, setOutcome] = useState(decision.outcome);
+  const [outcomeNotes, setOutcomeNotes] = useState(decision.outcomeNotes || '');
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    try {
+      const updated = await api.updateDecision(decision._id, { outcome, outcomeNotes });
+      onSaved(updated);
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="row g-2 mt-2">
+      <div className="col-md-3">
+        <select className="form-select form-select-sm" value={outcome}
+          onChange={(e) => setOutcome(e.target.value)}>
+          {['pending', 'worked', 'partly', 'failed'].map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      </div>
+      <div className="col-md-7">
+        <input className="form-control form-control-sm" placeholder="Outcome notes — what actually happened?"
+          value={outcomeNotes} onChange={(e) => setOutcomeNotes(e.target.value)} />
+      </div>
+      <div className="col-md-2">
+        <button className="btn btn-sm btn-outline-primary w-100" onClick={save} disabled={saving}>
+          Save outcome
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function ProjectDetail() {
@@ -13,19 +54,32 @@ export default function ProjectDetail() {
   const [tab, setTab] = useState('tasks');
   const [data, setData] = useState(null);
   const [employees, setEmployees] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [closure, setClosure] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [taskForm, setTaskForm] = useState({ title: '', assignedTo: '', status: 'todo', priority: 'medium', dueDate: '' });
 
   function load() {
     setLoading(true);
-    Promise.all([api.getProjectTimeline(id), api.listEmployees()])
-      .then(([timeline, emps]) => {
+    Promise.all([api.getProjectTimeline(id), api.listEmployees(), api.closureDecisions(id)])
+      .then(([timeline, emps, clos]) => {
         setData(timeline);
         setEmployees(emps);
+        setClosure(clos);
+        if (canManage) return api.listUsers().then(setUsers).catch(() => {});
+        return null;
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
+  }
+
+  function handleDecisionSaved(updated) {
+    setData((prev) => prev && ({
+      ...prev,
+      decisions: prev.decisions.map((d) => (d._id === updated._id ? updated : d)),
+    }));
+    api.closureDecisions(id).then(setClosure).catch(() => {});
   }
 
   useEffect(load, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,9 +202,24 @@ export default function ProjectDetail() {
 
       {tab === 'decisions' && (
         <div>
+          {['completed', 'cancelled'].includes(project.status) && closure && closure.pendingCount > 0 && (
+            <div className="alert alert-warning">
+              This project is {project.status}, but {closure.pendingCount} decision
+              {closure.pendingCount === 1 ? '' : 's'} still waiting for an outcome.
+              Fill in “Did it work?” below so Memory learns from this project.
+            </div>
+          )}
+          {canManage && (
+            <DecisionForm
+              projects={[project]}
+              users={users}
+              defaultProjectId={id}
+              onCreated={() => load()}
+            />
+          )}
           {decisions.length === 0 ? (
             <p className="text-muted">
-              No decisions recorded for this project yet. The full CONTINUUM memory page is Phase 3.
+              No decisions recorded for this project yet. Use the form above to record the first one.
             </p>
           ) : (
             <ul className="list-group">
@@ -158,12 +227,22 @@ export default function ProjectDetail() {
                 <li className="list-group-item" key={d._id}>
                   <strong>{d.title}</strong> <span className="badge bg-secondary ms-1">{d.category}</span>{' '}
                   <span className="badge bg-light text-dark">outcome: {d.outcome}</span>
-                  <span className="d-block small text-muted">Reason: {d.reason}</span>
+                  <span className="d-block small text-muted">
+                    Reason: {d.reason}
+                    {d.decidedBy?.name ? ` · Decided by ${d.decidedBy.name}` : ''}
+                    {d.approvedBy?.name ? ` · Approved by ${d.approvedBy.name}` : ''}
+                  </span>
                   {d.outcomeNotes && <span className="d-block small">Outcome notes: {d.outcomeNotes}</span>}
+                  {canManage && (
+                    <OutcomeEditor decision={d} onSaved={handleDecisionSaved} onError={setError} />
+                  )}
                 </li>
               ))}
             </ul>
           )}
+          <p className="small mt-3">
+            <Link to="/continuum">Open CONTINUUM</Link> to search all decisions and find similar past cases.
+          </p>
         </div>
       )}
 

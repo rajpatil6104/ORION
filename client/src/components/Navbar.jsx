@@ -39,6 +39,9 @@ export default function Navbar() {
               <NavLink className="nav-link" to="/projects">Projects</NavLink>
             </li>
             <li className="nav-item">
+              <NavLink className="nav-link" to="/continuum">CONTINUUM</NavLink>
+            </li>
+            <li className="nav-item">
               <NavLink className="nav-link" to="/tasks">My Tasks</NavLink>
             </li>
             <li className="nav-item">
