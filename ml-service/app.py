@@ -26,15 +26,21 @@ Run (from the repo root):
 
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 from pymongo import MongoClient
+
+from features import FEATURES, baseline_predict, build_training_rows, extract_features
+
+MODELS_DIR = Path(__file__).parent / "models"
 
 MONGODB_URI = os.environ.get("MONGODB_URI", "mongodb://127.0.0.1:27017/orion")
 DB_NAME = os.environ.get("MONGODB_DB", "orion")
 
-app = FastAPI(title="ORION ml-service — INSIGHT")
+app = FastAPI(title="ORION ml-service — INSIGHT + FORECAST")
 
 _client = None
 
@@ -78,6 +84,7 @@ def load_all():
         "employees": load_frame(db, "employees"),
         "decisions": load_frame(db, "decisions"),
         "users": load_frame(db, "users"),
+        "predictions": load_frame(db, "predictions"),
     }
 
 
@@ -116,7 +123,7 @@ def pct(part, whole):
 
 @app.get("/health")
 def health():
-    return {"success": True, "data": {"status": "ok", "service": "orion-ml-service", "phase": 4}}
+    return {"success": True, "data": {"status": "ok", "service": "orion-ml-service", "phase": 6}}
 
 
 @app.get("/analyse/delay-causes")
@@ -353,14 +360,14 @@ def project_analysis(project_id: str):
         )
     else:
         insight = f"{row.get('name')} is {progress:.0f}% complete with {done_tasks} of {total_tasks} tasks done."
-    return {"success": True, "data": {
+    return {"success": True, "data": _clean({
         "project": {
             "id": str(row["_id"]),
             "name": row.get("name"),
             "status": row.get("status"),
             "progress": progress,
             "scopeChanges": int(row.get("scopeChanges") or 0),
-            "delayReason": row.get("delayReason"),
+            "delayReason": None if pd.isna(row.get("delayReason")) else row.get("delayReason"),
             "startDate": row.get("startDate").isoformat() if pd.notna(start) else None,
             "plannedEndDate": row.get("plannedEndDate").isoformat() if pd.notna(planned) else None,
             "actualEndDate": row.get("actualEndDate").isoformat() if pd.notna(row.get("actualEndDate")) else None,
@@ -372,4 +379,180 @@ def project_analysis(project_id: str):
         "decisions": {"total": int(len(mine_decisions)),
                       "byOutcome": {str(k): int(v) for k, v in by_outcome.items()}},
         "insight": insight,
+    })}
+
+
+# ---------------------------------------------------------------------------
+# FORECAST (Phase 5) — prediction.
+#
+# Step 1 (plan section 7): a transparent rule-based baseline that always
+# works. Step 2: the trained models from train.py (Random Forest main,
+# Logistic Regression / Decision Tree / XGBoost compared) when their .pkl
+# files exist — run `python train.py` to create them. Without them, the
+# baseline is used and modelUsed says so honestly; nothing is invented.
+# ---------------------------------------------------------------------------
+
+_models_cache = {}
+
+
+def _load_models():
+    """Load the trained models once (None when train.py has not been run)."""
+    if _models_cache:
+        return _models_cache
+    import json as _json
+    try:
+        import joblib
+        clf_path = MODELS_DIR / "best_classifier.pkl"
+        reg_path = MODELS_DIR / "days_regressor.pkl"
+        metrics_path = MODELS_DIR / "metrics.json"
+        _models_cache["classifier"] = joblib.load(clf_path) if clf_path.exists() else None
+        _models_cache["regressor"] = joblib.load(reg_path) if reg_path.exists() else None
+        _models_cache["metrics"] = _json.loads(metrics_path.read_text()) if metrics_path.exists() else None
+    except Exception:
+        _models_cache["classifier"] = None
+        _models_cache["regressor"] = None
+        _models_cache["metrics"] = None
+    return _models_cache
+
+
+def _clean(obj):
+    """Recursively replace NaN / infinite floats with None. Pandas turns
+    a null MongoDB field (e.g. a project's delayReason) into float NaN,
+    and JSON cannot serialise NaN — without this, one null field 500s
+    the whole endpoint (found on the Internal Wiki project, Phase 5)."""
+    import math
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if isinstance(obj, dict):
+        return {k: _clean(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_clean(v) for v in obj]
+    return obj
+
+
+class PredictBody(BaseModel):
+    overrides: dict = {}
+
+
+def _predict(data, project_id, today, overrides=None):
+    features, context = extract_features(data, project_id, today, overrides)
+    if features is None:
+        raise HTTPException(status_code=404, detail=context)
+    baseline = baseline_predict(features)
+    models = _load_models()
+    result = dict(baseline)
+    result["features"] = features
+    result["context"] = context
+    result["baseline"] = {
+        "successProbability": baseline["successProbability"],
+        "riskLevel": baseline["riskLevel"],
+        "predictedDays": baseline["predictedDays"],
+        "predictedDelayDays": baseline["predictedDelayDays"],
+    }
+    classifier, regressor = models.get("classifier"), models.get("regressor")
+    metrics = models.get("metrics") or {}
+    if classifier is not None:
+        try:
+            import pandas as _pd
+            row = _pd.DataFrame([features])[FEATURES]
+            proba = classifier.predict_proba(row)[0]
+            # predict_proba columns follow the classifier's classes_.
+            delayed_idx = list(classifier.classes_).index(1) if 1 in list(classifier.classes_) else 1
+            p_delayed = float(proba[delayed_idx])
+            ml_success = round(100.0 * (1 - p_delayed), 1)
+            days = baseline["predictedDays"]
+            if regressor is not None:
+                days = int(round(float(regressor.predict(row)[0])))
+                days = max(int(features["plannedDurationDays"] * 0.5), min(days, int(features["plannedDurationDays"] * 3)))
+            risk = 100.0 - ml_success
+            result.update({
+                "successProbability": ml_success,
+                "riskLevel": "high" if risk >= 60 else "medium" if risk >= 35 else "low",
+                "riskScore": round(risk, 1),
+                "predictedDays": days,
+                "predictedDelayDays": max(0, days - features["plannedDurationDays"]),
+                "modelUsed": metrics.get("bestModel", "trained-classifier"),
+            })
+            # Keep the plain-word baseline factors, and add the model's
+            # strongest signals so the prediction stays explainable.
+            importances = (metrics.get("featureImportances") or {})
+            top_signals = sorted(importances.items(), key=lambda kv: -kv[1])[:3]
+            if top_signals:
+                result["topFactors"] = list(baseline["topFactors"]) + [
+                    f"Model's strongest signals: {', '.join(name for name, _ in top_signals)} "
+                    f"(trained on {metrics.get('finishedProjects', '?')} finished projects, "
+                    f"accuracy {metrics.get('bestAccuracy', '?')})."
+                ]
+        except Exception:
+            # A broken model must never break the demo — the baseline stands.
+            result["modelUsed"] = "rule-based-baseline"
+    return _clean(result)
+
+
+@app.post("/predict/project/{project_id}")
+def predict_project(project_id: str, body: PredictBody = PredictBody()):
+    """Predict one project. `overrides` (teamSizeDelta / deadlineDaysDelta /
+    scopeChangesDelta) re-runs the same calculation with changed inputs —
+    that is the Scenario Simulator (Phase 6); Node does not save a simulated
+    prediction."""
+    data = load_all()
+    today = pd.Timestamp(datetime.now(timezone.utc).date())
+    result = _predict(data, project_id, today, body.overrides or {})
+    return {"success": True, "data": result}
+
+
+@app.get("/predict/models")
+def predict_models():
+    models = _load_models()
+    metrics = models.get("metrics") or {}
+    return {"success": True, "data": {
+        "trained": models.get("classifier") is not None,
+        "bestModel": metrics.get("bestModel"),
+        "bestAccuracy": metrics.get("bestAccuracy"),
+        "models": metrics.get("models", {}),
+        "confusionMatrix": metrics.get("confusionMatrix"),
+        "daysRegressorMAE": metrics.get("daysRegressorMAE"),
+        "featureImportances": metrics.get("featureImportances", {}),
+        "trainedAt": metrics.get("trainedAt"),
+        "note": None if models.get("classifier") is not None else
+                "No trained model found — run `python train.py` in ml-service. "
+                "Predictions currently use the rule-based baseline.",
+    }}
+
+
+@app.get("/predict/accuracy")
+def predict_accuracy():
+    """Training metrics (from train.py) + live predicted-vs-actual agreement
+    from the saved Predictions collection."""
+    data = load_all()
+    models = _load_models()
+    metrics = models.get("metrics") or {}
+    preds = data.get("predictions")
+    total = with_actual = correct = 0
+    if preds is not None and not preds.empty and "actualOutcome" in preds.columns:
+        total = int(len(preds))
+        done = preds[preds["actualOutcome"].notna() & (preds["actualOutcome"] != "")]
+        with_actual = int(len(done))
+        for _, p in done.iterrows():
+            # Correct when a <50% success prediction lines up with a delay,
+            # or a >=50% prediction lines up with on-time.
+            if (float(p.get("successProbability") or 0) < 50) == (str(p.get("actualOutcome")) == "delayed"):
+                correct += 1
+    return {"success": True, "data": {
+        "training": {
+            "bestModel": metrics.get("bestModel"),
+            "bestAccuracy": metrics.get("bestAccuracy"),
+            "models": metrics.get("models", {}),
+            "confusionMatrix": metrics.get("confusionMatrix"),
+            "daysRegressorMAE": metrics.get("daysRegressorMAE"),
+            "trainSize": metrics.get("trainSize"),
+            "testSize": metrics.get("testSize"),
+            "trainedAt": metrics.get("trainedAt"),
+        },
+        "live": {
+            "predictionsSaved": total,
+            "withActualOutcome": with_actual,
+            "correct": correct,
+            "liveAccuracy": round(100.0 * correct / with_actual, 1) if with_actual else None,
+        },
     }}

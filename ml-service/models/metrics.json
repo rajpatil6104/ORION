@@ -1,0 +1,75 @@
+{
+  "trainedAt": "2026-11-29T11:33:02.877236+00:00",
+  "trainSize": 33,
+  "testSize": 11,
+  "finishedProjects": 44,
+  "delayedProjects": 11,
+  "models": {
+    "logistic-regression": {
+      "accuracy": 1.0
+    },
+    "decision-tree": {
+      "accuracy": 1.0
+    },
+    "random-forest": {
+      "accuracy": 1.0
+    },
+    "xgboost": {
+      "accuracy": 1.0
+    }
+  },
+  "bestModel": "logistic-regression",
+  "bestAccuracy": 1.0,
+  "confusionMatrix": {
+    "labels": [
+      "on-time",
+      "delayed"
+    ],
+    "matrix": [
+      [
+        8,
+        0
+      ],
+      [
+        0,
+        3
+      ]
+    ]
+  },
+  "daysRegressorMAE": 8.9,
+  "featureImportances": {
+    "plannedDurationDays": 0.025,
+    "teamSize": 0.007,
+    "taskCount": 0.02,
+    "managerOnTimePct": 0.362,
+    "teamOnTimePct": 0.406,
+    "avgOpenTasksPerMember": 0.138,
+    "scopeChanges": 0.018,
+    "priorityLevel": 0.216,
+    "progressPct": 1.259,
+    "elapsedPct": 0.088,
+    "behindPct": 1.259,
+    "blockedTasks": 0.14,
+    "doneTasksPct": 0.075,
+    "decisionsCount": 0.026,
+    "pendingDecisions": 0.108
+  },
+  "features": [
+    "plannedDurationDays",
+    "teamSize",
+    "taskCount",
+    "managerOnTimePct",
+    "teamOnTimePct",
+    "avgOpenTasksPerMember",
+    "scopeChanges",
+    "priorityLevel",
+    "progressPct",
+    "elapsedPct",
+    "behindPct",
+    "blockedTasks",
+    "doneTasksPct",
+    "decisionsCount",
+    "pendingDecisions"
+  ],
+  "note": "Accuracy is modest on seeded data \u2014 report the pipeline and feature importance, not an inflated number (plan section 7)."
+}

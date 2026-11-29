@@ -7,6 +7,8 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Continuum from './pages/Continuum';
 import Insight from './pages/Insight';
+import Forecast from './pages/Forecast';
+import DecisionStudio from './pages/DecisionStudio';
 import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Tasks from './pages/Tasks';
@@ -24,6 +26,8 @@ export default function App() {
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/continuum" element={<ProtectedRoute><Continuum /></ProtectedRoute>} />
             <Route path="/insight" element={<ProtectedRoute><Insight /></ProtectedRoute>} />
+            <Route path="/forecast" element={<ProtectedRoute><Forecast /></ProtectedRoute>} />
+            <Route path="/studio" element={<ProtectedRoute><DecisionStudio /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
             <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />

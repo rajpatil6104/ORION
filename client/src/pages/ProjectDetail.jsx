@@ -250,8 +250,8 @@ export default function ProjectDetail() {
         <div>
           {predictions.length === 0 ? (
             <p className="text-muted">
-              No predictions saved for this project yet. Prediction (FORECAST) is Phase 5 — the Predictions
-              collection exists, but no prediction routes or page exist yet.
+              No predictions saved for this project yet. Run one from the{' '}
+              <Link to="/forecast">FORECAST page</Link> — it is saved automatically.
             </p>
           ) : (
             <ul className="list-group">

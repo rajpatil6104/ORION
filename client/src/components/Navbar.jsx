@@ -45,6 +45,12 @@ export default function Navbar() {
               <NavLink className="nav-link" to="/insight">INSIGHT</NavLink>
             </li>
             <li className="nav-item">
+              <NavLink className="nav-link" to="/forecast">FORECAST</NavLink>
+            </li>
+            <li className="nav-item">
+              <NavLink className="nav-link" to="/studio">Decision Studio</NavLink>
+            </li>
+            <li className="nav-item">
               <NavLink className="nav-link" to="/tasks">My Tasks</NavLink>
             </li>
             <li className="nav-item">

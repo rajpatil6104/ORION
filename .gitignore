@@ -4,3 +4,6 @@ client/dist/
 .env
 *.log
 .DS_Store
+ml-service/models/*.pkl
+ml-service/__pycache__/
+ml-service/.venv/

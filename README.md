@@ -12,7 +12,7 @@ analyses why things happen, predicts outcomes, and recommends actions.
 **Golden rule:** never add a feature that cannot be demonstrated with real
 data.
 
-## What is built so far — Phase 4: Analytics (INSIGHT) ✅
+## What is built so far — all 6 phases complete ✅
 
 - **Phase 1 — Backend + Database:** see below (Express API, six Mongoose
   collections, JWT auth, seed data, Postman collection).
@@ -80,17 +80,66 @@ data.
     table, and a per-project analyser — each chart with its generated
     insight sentence underneath. Nothing on the page is hard-coded.
   - Postman has a new "INSIGHT (Phase 4)" folder.
+- **Phase 5 — FORECAST (Prediction):** predictions are real, saved, and explainable.
+  - **Rule-based baseline first** (`ml-service/features.py`): a transparent
+    scorer — behind schedule, overloaded team, scope changes, priority,
+    past on-time rates, blocked tasks — that always works and is the demo
+    fallback if the ML model misbehaves.
+  - **Trained ML models** (`ml-service/train.py`): Logistic Regression,
+    Decision Tree, Random Forest (main classifier) and XGBoost (comparison),
+    plus a Random Forest Regressor for predicted days — trained on the
+    seeded finished-project history (60 projects). Run `python train.py`
+    in ml-service to train; it saves the best model and writes
+    `ml-service/models/metrics.json` (per-model accuracy, confusion
+    matrix, feature importances). The saved `.pkl` files are regenerated
+    locally and are not committed; without them `/predict` uses the
+    baseline and says so honestly.
+  - **Python endpoints:** `POST /predict/project/:id` (with optional
+    `overrides` for simulation), `GET /predict/models`,
+    `GET /predict/accuracy` (training metrics + live predicted-vs-actual).
+  - **Node routes:** `POST /api/forecast/predict/:projectId` (saves every
+    prediction to the Predictions collection),
+    `GET /api/forecast/history/:projectId`,
+    `GET /api/forecast/accuracy`, `GET /api/forecast/models`.
+  - **FORECAST page (`/forecast`):** pick a project, predict — success %,
+    risk level, predicted days / delay days, baseline vs ML side by side,
+    top factors in plain words, prediction history (predicted vs actual)
+    and the accuracy panel. Demo checkpoint 5: a troubled project
+    (e.g. HR Portal Revamp) shows visibly higher risk than a healthy one
+    (e.g. Internal Wiki & Docs), and the factors say why.
+  - Postman has a new "FORECAST (Phase 5)" folder.
+- **Phase 6 — DECISION STUDIO (AI Assistant + Simulation):** the full loop.
+  - **One AI assistant** (`server/services/llmService.js`): the manager
+    asks a question and the system assembles context first — the
+    project's data, its FORECAST result, the INSIGHT summary and similar
+    past decisions from CONTINUUM — then calls one LLM API. The answer
+    must follow the fixed structure: Action / Why / Expected improvement /
+    Risk if ignored, and must cite at least one real number and one past
+    decision, or it is rejected in favour of the fallback.
+  - **Templated fallback (built, not a TODO):** with no `LLM_API_KEY`
+    set, or if the LLM is down, Decision Studio still recommends — from
+    the FORECAST factors and similar past decisions, with the expected
+    improvement measured by simulating +2 developers through the same
+    prediction model. Set `LLM_API_KEY` in the backend `.env` (plus
+    optional `LLM_API_URL` / `LLM_MODEL`) to enable live AI answers.
+    Never commit a real key.
+  - **Scenario Simulator:** team size (+/− developers), deadline change
+    and scope change sliders re-run the FORECAST calculation
+    (`POST /api/studio/simulate`) — e.g. adding 2 developers moves
+    completion from 45 to 30 days. Simulated predictions are not saved.
+    This is arithmetic through the prediction model, not a Digital Twin.
+  - **Decision Studio page (`/studio`):** question box, recommendation
+    card (with an "AI answer" / "Templated fallback" badge), the FORECAST
+    and INSIGHT it is based on, the past decisions cited, and the
+    simulator. Demo checkpoint 6: ask "How can I reduce delay?" on a
+    troubled project, get a data-backed recommendation, then add 2
+    developers in the simulator and show the completion estimate improving.
+  - Postman has a new "DECISION STUDIO (Phase 6)" folder.
 
-## What is NOT built yet (later phases — do not expect it here)
+## What is deliberately NOT built (per the plan)
 
-| Phase | What it adds |
-|---|---|
-| Phase 5 | FORECAST — ML prediction (the `Predictions` model exists now, but no prediction routes yet) |
-| Phase 5 | FORECAST — ML prediction (the `Predictions` model exists now, but no prediction routes yet) |
-| Phase 6 | DECISION STUDIO — LLM assistant + Scenario Simulator |
-
-Also deliberately **not** built, per the plan: Neo4j, GraphRAG, CAUSA /
-NOTEARS / PCMCI, multi-agent systems, Kubernetes, MLOps, Digital Twin.
+ORION is complete — all 5 modules and all 6 phases are built. The
+following were decided against in the plan and stay out:
 
 ## Project structure
 
@@ -105,11 +154,14 @@ orion/
 │   ├── config/db.js        # MongoDB connection
 │   ├── middleware/auth.js  # protect (JWT) + authorize (roles)
 │   ├── models/             # User, Employee, Project, Task, Decision, Prediction
-│   ├── services/           # pythonService.js (Phase 4 — proxy to ml-service)
-│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4)
-├── ml-service/             # Phase 4 — Python analysis service (FastAPI + Pandas)
-│   ├── app.py              # /analyse/delay-causes, /performance, /resources, /project/:id
-│   ├── requirements.txt    # fastapi, uvicorn, pymongo, pandas
+│   ├── services/           # pythonService.js (Phase 4 — proxy to ml-service), llmService.js (Phase 6)
+│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4), forecast + studio (Phases 5–6)
+├── ml-service/             # Phases 4–6 — Python service (FastAPI + Pandas + Scikit-Learn/XGBoost)
+│   ├── app.py              # /analyse/* (Phase 4), /predict/* (Phase 5)
+│   ├── features.py         # feature extraction + rule-based baseline (Phase 5)
+│   ├── train.py            # model training — run to create models/ (Phase 5)
+│   ├── models/             # metrics.json (committed); *.pkl models (regenerated, not committed)
+│   ├── requirements.txt    # fastapi, uvicorn, pymongo, pandas, scikit-learn, xgboost, joblib
 │   └── .env.example        # copy to .env — same MONGODB_URI as the backend
 ├── client/                 # Phase 2 — React frontend (Vite)
 │   ├── package.json        # npm install inside client/
@@ -123,7 +175,7 @@ orion/
 │       ├── components/     # Navbar, ProtectedRoute, DecisionForm (Phase 3)
 │       └── pages/          # Login, Register, Dashboard, Projects,
 │                           #   ProjectDetail, Tasks, Employees, Continuum (Phase 3),
-│                           #   Insight (Phase 4)
+│                           #   Insight (Phase 4), Forecast + DecisionStudio (Phases 5–6)
 └── seed/
     └── seed.js             # demo data generator (npm run seed)
 ```
@@ -189,9 +241,38 @@ uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
 Check it is up: `GET http://127.0.0.1:8000/health`. The Node backend
-proxies `/api/insight/*` to it (`ML_SERVICE_URL` in the backend `.env`,
-default `http://127.0.0.1:8000`). If it is not running, INSIGHT returns
-a clear 503 telling you to start it.
+proxies `/api/insight/*` and `/api/forecast/*` to it (`ML_SERVICE_URL`
+in the backend `.env`, default `http://127.0.0.1:8000`). If it is not
+running, INSIGHT and FORECAST return a clear 503 telling you to start it.
+
+### Train the FORECAST models (Phase 5) — optional but recommended
+
+The rule-based baseline works without this. To enable the ML predictions:
+
+```bash
+cd ml-service
+python train.py    # trains Logistic Regression, Decision Tree, Random Forest, XGBoost
+                   # on the seeded history; prints each model's accuracy and the best one
+```
+
+Then restart the Python service so it loads the new models. Check
+`GET /api/forecast/models` — it reports `trained: true` and the best
+model's accuracy. The trained `.pkl` files live in `ml-service/models/`
+and are not committed; re-run `train.py` any time the data changes.
+
+### LLM key for Decision Studio (Phase 6) — optional
+
+Without a key, Decision Studio uses the templated fallback recommendation
+and says so on the page. To enable live AI answers, add to the backend
+`.env` (never commit it):
+
+```
+LLM_API_KEY=<your key>
+LLM_API_URL=https://api.openai.com/v1/chat/completions
+LLM_MODEL=gpt-4o-mini
+```
+
+Any OpenAI-compatible chat-completions endpoint works.
 
 ### Frontend (Phase 2) — run it together with the backend
 
@@ -213,7 +294,7 @@ To build the production bundle: `cd client && npm run build` (output in
 the API, set `VITE_API_URL` in `client/.env` to the backend URL, e.g.
 `VITE_API_URL=http://localhost:5000/api`, and rebuild.
 
-## API — Phase 1–4 routes
+## API — Phase 1–6 routes
 
 All routes except register/login sit behind JWT auth:
 `Authorization: Bearer <token>`.
@@ -227,6 +308,8 @@ All routes except register/login sit behind JWT auth:
 | Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=`), `GET / PUT / DELETE /api/tasks/:id` |
 | Decisions | `GET / POST /api/decisions` (filter `?projectId=` / `?category=` / `?outcome=`), `GET / PUT / DELETE /api/decisions/:id`, `GET /api/decisions/search?q=` (keyword search), `GET /api/decisions/similar/:projectId` (similar past cases), `GET /api/decisions/closure/:projectId` (outcomes still pending on a project) |
 | INSIGHT | `GET /api/insight/delay-causes`, `GET /api/insight/performance`, `GET /api/insight/resources`, `GET /api/insight/project/:id` — all computed by the Python/Pandas service (ml-service) and proxied by Node; each returns a generated `insight` sentence |
+| FORECAST | `POST /api/forecast/predict/:projectId` (runs the prediction and saves it), `GET /api/forecast/history/:projectId` (saved predictions, newest first), `GET /api/forecast/accuracy` (training metrics + live predicted-vs-actual), `GET /api/forecast/models` (which models are trained) |
+| Decision Studio | `POST /api/studio/ask` (`{projectId, question}` — AI answer or templated fallback), `GET /api/studio/recommendations/:projectId`, `POST /api/studio/simulate` (`{projectId, teamSizeDelta, deadlineDaysDelta, scopeChangesDelta}` — admin/manager only; simulated predictions are not saved) |
 
 Import `ORION.postman_collection.json` into Postman to try them all —
 set the `baseUrl` and `token` collection variables first.
@@ -255,6 +338,27 @@ the resource chart (who is overloaded), and analyse one project from
 the picker. **Verify the numbers are real:** change the seed data (e.g.
 give one more project a `delayReason`), re-seed, and confirm the
 percentages on the page move.
+
+## Demo checkpoint 5 (Phase 5 done when this passes)
+
+Open FORECAST and predict on one healthy project (e.g. Internal Wiki &
+Docs) and one troubled project (e.g. HR Portal Revamp) side by side.
+The risk, predicted days and top factors must clearly differ, and you
+must be able to say why from the factors. Open the prediction history
+and confirm each prediction was saved; open the accuracy panel and
+quote the best model's accuracy and the days-regression MAE.
+
+## Demo checkpoint 6 — the full story (Phase 6 done when this passes)
+
+The 10-minute viva demo, end to end from a fresh login: create a
+project, show its tasks, open CONTINUUM and show a past decision with
+its reason and outcome; open INSIGHT and answer "Why are projects
+delayed?"; open FORECAST and show success %, risk, predicted days and
+top factors; open Decision Studio, ask "How can I reduce delay?" and
+show the structured recommendation citing a real number and a past
+decision; add 2 developers in the simulator and show the completion
+estimate improving. Close with: "And when this project ends, its
+outcome goes back into Memory."
 
 ## License
 

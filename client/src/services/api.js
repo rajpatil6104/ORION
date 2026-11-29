@@ -78,6 +78,19 @@ export const api = {
   insightPerformance: () => request('/insight/performance'),
   insightResources: () => request('/insight/resources'),
   insightProject: (id) => request(`/insight/project/${id}`),
+
+  // FORECAST (Phase 5) — prediction, history and accuracy.
+  predictProject: (id) => request(`/forecast/predict/${id}`, { method: 'POST', body: {} }),
+  forecastHistory: (id) => request(`/forecast/history/${id}`),
+  forecastAccuracy: () => request('/forecast/accuracy'),
+  forecastModels: () => request('/forecast/models'),
+
+  // DECISION STUDIO (Phase 6) — AI assistant + scenario simulator.
+  studioAsk: (projectId, question) =>
+    request('/studio/ask', { method: 'POST', body: { projectId, question } }),
+  studioRecommendations: (projectId) => request(`/studio/recommendations/${projectId}`),
+  studioSimulate: (projectId, overrides) =>
+    request('/studio/simulate', { method: 'POST', body: { projectId, ...overrides } }),
 };
 
 export default api;

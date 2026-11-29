@@ -1,0 +1,217 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api from '../services/api';
+
+export default function DecisionStudio() {
+  const [projects, setProjects] = useState([]);
+  const [projectId, setProjectId] = useState('');
+  const [question, setQuestion] = useState('How can I reduce delay on this project?');
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [simulation, setSimulation] = useState(null);
+  const [teamDelta, setTeamDelta] = useState(2);
+  const [deadlineDelta, setDeadlineDelta] = useState(0);
+  const [scopeDelta, setScopeDelta] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.listProjects()
+      .then(setProjects)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function ask(q) {
+    if (!projectId) return;
+    setAsking(true);
+    setError('');
+    try {
+      setResult(await api.studioAsk(projectId, q));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  async function simulate() {
+    if (!projectId) return;
+    setSimulating(true);
+    setError('');
+    try {
+      setSimulation(await api.studioSimulate(projectId, {
+        teamSizeDelta: teamDelta,
+        deadlineDaysDelta: deadlineDelta,
+        scopeChangesDelta: scopeDelta,
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSimulating(false);
+    }
+  }
+
+  useEffect(() => {
+    setResult(null);
+    setSimulation(null);
+  }, [projectId]);
+
+  if (loading) return <p className="text-muted">Loading Decision Studio…</p>;
+
+  const rec = result?.recommendation;
+
+  return (
+    <div>
+      <h1 className="h3 mb-1">DECISION STUDIO — Recommendations</h1>
+      <p className="text-muted mb-4">
+        One AI assistant: it answers from this project&apos;s real data — its FORECAST,
+        its INSIGHT summary and similar past decisions from Memory. If the LLM API
+        is unavailable, it falls back to a templated recommendation built from the
+        same data — never a generic answer.
+      </p>
+
+      {error && <div className="alert alert-danger">{error}</div>}
+
+      <div className="card mb-4">
+        <div className="card-body">
+          <label className="form-label" htmlFor="studio-project">Pick a project</label>
+          <select
+            id="studio-project"
+            className="form-select mb-3"
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <option value="">Pick a project…</option>
+            {projects.map((p) => (
+              <option key={p._id} value={p._id}>{p.name} ({p.status})</option>
+            ))}
+          </select>
+          <label className="form-label" htmlFor="studio-question">Ask a question</label>
+          <div className="input-group">
+            <input
+              id="studio-question"
+              className="form-control"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="How can I reduce delay on this project?"
+            />
+            <button className="btn btn-primary" disabled={!projectId || asking} onClick={() => ask(question)}>
+              {asking ? 'Thinking…' : 'Ask'}
+            </button>
+          </div>
+          <p className="small text-muted mt-2 mb-0">
+            Try: “How can I reduce delay?”, “Why is this project at risk?”, “Should I add developers?”
+          </p>
+        </div>
+      </div>
+
+      {result && rec && (
+        <div className="card mb-4 border-primary">
+          <div className="card-body">
+            <div className="d-flex justify-content-between align-items-start">
+              <h2 className="h5">Recommendation — {result.project.name}</h2>
+              <span className={`badge ${result.source === 'llm' ? 'bg-primary' : 'bg-secondary'}`}>
+                {result.source === 'llm' ? 'AI answer' : 'Templated fallback'}
+              </span>
+            </div>
+            {result.llmNote && <p className="small text-muted">{result.llmNote}</p>}
+            <dl className="mb-3">
+              <dt>Action</dt>
+              <dd>{rec.action}</dd>
+              <dt>Why</dt>
+              <dd>{rec.why}</dd>
+              <dt>Expected improvement</dt>
+              <dd>{rec.expectedImprovement || '—'}</dd>
+              <dt>Risk if ignored</dt>
+              <dd>{rec.riskIfIgnored || '—'}</dd>
+            </dl>
+            <p className="small text-muted mb-2">
+              FORECAST: {result.forecast.successProbability}% success, {result.forecast.riskLevel} risk,{' '}
+              {result.forecast.predictedDays} predicted days ({result.forecast.modelUsed}).
+              {result.insight ? ` INSIGHT: ${result.insight}` : ''}
+            </p>
+            {result.similarDecisions?.length > 0 && (
+              <div>
+                <strong className="small">Past decisions this is based on:</strong>
+                <ul className="small mb-0">
+                  {result.similarDecisions.map((d) => (
+                    <li key={d.id}>
+                      “{d.title}” ({d.projectName}, {d.category}) — {d.reason} — outcome: {d.outcome}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div className="card-body">
+          <h2 className="h5">Scenario Simulator — what if?</h2>
+          <p className="text-muted">
+            Change a variable and re-run the FORECAST calculation. This is arithmetic
+            through the prediction model, not a Digital Twin.
+          </p>
+          <div className="row g-3">
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="sim-team">
+                Team size change: <strong>{teamDelta > 0 ? `+${teamDelta}` : teamDelta} developer(s)</strong>
+              </label>
+              <input
+                id="sim-team" type="range" className="form-range" min="-2" max="5" step="1"
+                value={teamDelta} onChange={(e) => setTeamDelta(Number(e.target.value))}
+              />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="sim-deadline">
+                Deadline change: <strong>{deadlineDelta > 0 ? `+${deadlineDelta}` : deadlineDelta} day(s)</strong>
+              </label>
+              <input
+                id="sim-deadline" type="range" className="form-range" min="-14" max="30" step="1"
+                value={deadlineDelta} onChange={(e) => setDeadlineDelta(Number(e.target.value))}
+              />
+            </div>
+            <div className="col-md-4">
+              <label className="form-label" htmlFor="sim-scope">
+                Scope change: <strong>{scopeDelta > 0 ? `+${scopeDelta}` : scopeDelta} change(s)</strong>
+              </label>
+              <input
+                id="sim-scope" type="range" className="form-range" min="-3" max="5" step="1"
+                value={scopeDelta} onChange={(e) => setScopeDelta(Number(e.target.value))}
+              />
+            </div>
+          </div>
+          <button className="btn btn-outline-primary mt-2" disabled={!projectId || simulating} onClick={simulate}>
+            {simulating ? 'Simulating…' : 'Run simulation'}
+          </button>
+          {simulation && (
+            <div className="mt-3">
+              <p className="mb-1">
+                <strong>Current:</strong> {simulation.current.successProbability}% success,{' '}
+                {simulation.current.predictedDays} days ({simulation.current.riskLevel} risk).
+              </p>
+              <p className="mb-1">
+                <strong>Simulated:</strong> {simulation.simulated.successProbability}% success,{' '}
+                {simulation.simulated.predictedDays} days ({simulation.simulated.riskLevel} risk).
+              </p>
+              <p className="mb-0">
+                {simulation.daysSaved > 0
+                  ? `That saves ${simulation.daysSaved} day(s) and moves success by ${simulation.successChange > 0 ? '+' : ''}${simulation.successChange}%.`
+                  : simulation.daysSaved < 0
+                    ? `That costs ${-simulation.daysSaved} extra day(s) and moves success by ${simulation.successChange}%.`
+                    : 'No change in predicted completion — the delay is driven by something other than these variables.'}
+              </p>
+              <p className="small text-muted mb-0">Simulated predictions are not saved.</p>
+            </div>
+          )}
+          <p className="small mt-3 mb-0">
+            <Link to="/forecast">Open FORECAST</Link> for the full prediction history and accuracy.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
