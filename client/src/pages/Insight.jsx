@@ -16,7 +16,7 @@ import LoadingState from '../components/LoadingState';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Title, Tooltip, Legend);
 
-const CAUSE_COLOURS = ['#dc2626', '#d97706', '#2563eb', '#94a3b8', '#eab308'];
+const CAUSE_COLOURS = ['#f16b75', '#f4b942', '#49a6ff', '#68778d', '#6c7cff'];
 
 export default function Insight() {
   const [delay, setDelay] = useState(null);
@@ -94,12 +94,12 @@ export default function Insight() {
                       backgroundColor: CAUSE_COLOURS,
                     }],
                   }}
-                  options={{ plugins: { legend: { position: 'bottom' } } }}
+                  options={{ plugins: { legend: { position: 'bottom', labels: { color: '#9aa8bd' } } } }}
                 />
               ) : (
                 <p className="text-muted">No delayed project with a recorded delay reason.</p>
               )}
-              <p className="insight-note mt-3 mb-0">{delay?.insight}</p>
+              <p className="insight-note mt-3 mb-0"><span className="insight-note__tag">Generated insight — INSIGHT</span>{delay?.insight}</p>
               <p className="small text-muted mb-0">
                 {delay?.delayedProjects} delayed of {delay?.totalProjects} projects
                 {delay?.delayedWithKnownReason !== undefined &&
@@ -121,24 +121,27 @@ export default function Insight() {
                       {
                         label: 'On time',
                         data: performance.byTeam.map((t) => t.total - t.delayed),
-                        backgroundColor: '#15803d',
+                        backgroundColor: '#2ccb89',
                       },
                       {
                         label: 'Delayed',
                         data: performance.byTeam.map((t) => t.delayed),
-                        backgroundColor: '#dc2626',
+                        backgroundColor: '#f16b75',
                       },
                     ],
                   }}
                   options={{
-                    scales: { x: { stacked: true }, y: { stacked: true, ticks: { stepSize: 1 } } },
-                    plugins: { legend: { position: 'bottom' } },
+                    scales: {
+                      x: { stacked: true, ticks: { color: '#9aa8bd' }, grid: { color: '#263247' } },
+                      y: { stacked: true, ticks: { stepSize: 1, color: '#9aa8bd' }, grid: { color: '#263247' } },
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { color: '#9aa8bd' } } },
                   }}
                 />
               ) : (
                 <p className="text-muted">No project data yet.</p>
               )}
-              <p className="insight-note mt-3 mb-0">{performance?.insight}</p>
+              <p className="insight-note mt-3 mb-0"><span className="insight-note__tag">Generated insight — INSIGHT</span>{performance?.insight}</p>
               <p className="small text-muted mb-0">
                 Tasks: {performance?.tasks?.done} of {performance?.tasks?.total} done
                 ({performance?.tasks?.completionPct}%)
@@ -159,25 +162,28 @@ export default function Insight() {
                       {
                         label: 'Open tasks',
                         data: topLoaded.map((e) => e.openTasks),
-                        backgroundColor: '#dc2626',
+                        backgroundColor: '#f16b75',
                       },
                       {
                         label: 'Done tasks',
                         data: topLoaded.map((e) => e.doneTasks),
-                        backgroundColor: '#15803d',
+                        backgroundColor: '#2ccb89',
                       },
                     ],
                   }}
                   options={{
                     indexAxis: 'y',
-                    scales: { x: { ticks: { stepSize: 1 } } },
-                    plugins: { legend: { position: 'bottom' } },
+                    scales: {
+                      x: { ticks: { stepSize: 1, color: '#9aa8bd' }, grid: { color: '#263247' } },
+                      y: { ticks: { color: '#9aa8bd' }, grid: { display: false } },
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { color: '#9aa8bd' } } },
                   }}
                 />
               ) : (
                 <p className="text-muted">No employees in the data yet.</p>
               )}
-              <p className="insight-note mt-3 mb-0">{resources?.insight}</p>
+              <p className="insight-note mt-3 mb-0"><span className="insight-note__tag">Generated insight — INSIGHT</span>{resources?.insight}</p>
               <div className="table-responsive mt-3">
                 <table className="table table-sm">
                   <thead>

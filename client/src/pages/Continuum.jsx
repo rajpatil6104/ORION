@@ -112,10 +112,11 @@ export default function Continuum() {
     <div>
       <PageHeader
         eyebrow="Memory"
-        title="CONTINUUM — Memory"
+        title="CONTINUUM — Institutional Memory"
         subtitle={
           <>
-            Every decision, its reason, who approved it, and whether it worked.
+            Every decision, its reason, who approved it, and whether it worked. The organisation's
+            memory — searchable, citable, and honest about what worked and what did not.
             {pendingCount > 0 && (
               <>
                 {' '}

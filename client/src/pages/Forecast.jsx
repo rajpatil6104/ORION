@@ -66,8 +66,8 @@ export default function Forecast() {
     <div>
       <PageHeader
         eyebrow="Predict"
-        title="FORECAST — Prediction"
-        subtitle="Success probability, risk level and completion time for a project — from the rule-based baseline first, then the trained ML models. Every prediction is saved, so predicted vs actual can be compared later."
+        title="FORECAST — Risk Intelligence"
+        subtitle="Success probability, risk level and completion time for a project — from the rule-based baseline first, then the trained ML models. Every prediction is saved, so predicted vs actual can be compared later. Predictions are estimates, not guaranteed outcomes."
       />
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -158,7 +158,11 @@ export default function Forecast() {
       <div className="row g-4">
         <div className="col-lg-7">
           <div className="card"><div className="card-body">
-            <h2 className="h5">Prediction history {selected ? `— ${selected.name}` : ''}</h2>
+            <h2 className="h5">Risk register {selected ? `— ${selected.name}` : ''}</h2>
+            <p className="small text-muted">
+              Every saved prediction for the selected project, newest first — this is the risk register.
+              The matrix below groups those same saved predictions by risk level only.
+            </p>
             {history.length === 0 ? (
               <p className="text-muted mb-0">
                 No predictions saved for this project yet. Run a prediction above — it is saved automatically.
@@ -189,6 +193,34 @@ export default function Forecast() {
           </div></div>
         </div>
         <div className="col-lg-5">
+          <div className="card mb-3"><div className="card-body">
+            <h2 className="h5">Risk matrix — derived from predicted success probability</h2>
+            <p className="small text-muted">
+              Counts of the selected project's saved predictions by risk level. Risk level is derived
+              from predicted success probability alone (high ≥ 60 / medium ≥ 35 risk score, see the
+              risk formula) — no impact scores are invented or shown.
+            </p>
+            {history.length === 0 ? (
+              <p className="text-muted mb-0">Pick a project with saved predictions to see its matrix.</p>
+            ) : (
+              <div className="risk-matrix">
+                {[
+                  { level: 'low', label: 'Low risk', cls: 'risk-matrix__cell--low', hint: 'Highest predicted success' },
+                  { level: 'medium', label: 'Medium risk', cls: 'risk-matrix__cell--medium', hint: 'Moderate predicted success' },
+                  { level: 'high', label: 'High risk', cls: 'risk-matrix__cell--high', hint: 'Lowest predicted success' },
+                ].map((cell) => {
+                  const count = history.filter((h) => h.riskLevel === cell.level).length;
+                  return (
+                    <div className={`risk-matrix__cell ${cell.cls}`} key={cell.level}>
+                      <div className="risk-matrix__count">{count}</div>
+                      <div className="risk-matrix__label">{cell.label}</div>
+                      <div className="risk-matrix__hint">{cell.hint} · {history.length ? Math.round((count / history.length) * 100) : 0}% of saved predictions</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div></div>
           <div className="card"><div className="card-body">
             <h2 className="h5">How accurate is it?</h2>
             {accuracy?.training?.bestModel ? (

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import Navbar from './components/Navbar';
+import { ThemeProvider } from './context/ThemeContext';
+import AppShell from './components/layout/AppShell';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -20,46 +21,45 @@ import ClientDetail from './pages/ClientDetail';
 import Teams from './pages/Teams';
 import TeamDetail from './pages/TeamDetail';
 import Milestones from './pages/Milestones';
+import AiMira from './pages/AiMira';
+import AiLeo from './pages/AiLeo';
+import Settings from './pages/Settings';
+import Help from './pages/Help';
 
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <div className="app-shell">
-          <Navbar />
-          <main className="container app-main">
-            <Routes>
+      <ThemeProvider>
+        <BrowserRouter>
+          <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/continuum" element={<ProtectedRoute><Continuum /></ProtectedRoute>} />
-            <Route path="/continuum/search" element={<ProtectedRoute><ContinuumSearch /></ProtectedRoute>} />
-            <Route path="/continuum/:id" element={<ProtectedRoute><DecisionDetail /></ProtectedRoute>} />
-            <Route path="/insight" element={<ProtectedRoute><Insight /></ProtectedRoute>} />
-            <Route path="/forecast" element={<ProtectedRoute><Forecast /></ProtectedRoute>} />
-            <Route path="/studio" element={<ProtectedRoute><DecisionStudio /></ProtectedRoute>} />
-            <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
-            <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
-            <Route path="/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
-            <Route path="/clients/:id" element={<ProtectedRoute><ClientDetail /></ProtectedRoute>} />
-            <Route path="/teams" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
-            <Route path="/teams/:id" element={<ProtectedRoute><TeamDetail /></ProtectedRoute>} />
-            <Route path="/milestones" element={<ProtectedRoute><Milestones /></ProtectedRoute>} />
-            <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
-            <Route path="/employees" element={<ProtectedRoute><Employees /></ProtectedRoute>} />
-            <Route path="*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/continuum" element={<Continuum />} />
+              <Route path="/continuum/search" element={<ContinuumSearch />} />
+              <Route path="/continuum/:id" element={<DecisionDetail />} />
+              <Route path="/insight" element={<Insight />} />
+              <Route path="/forecast" element={<Forecast />} />
+              <Route path="/studio" element={<DecisionStudio />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/projects/:id" element={<ProjectDetail />} />
+              <Route path="/clients" element={<Clients />} />
+              <Route path="/clients/:id" element={<ClientDetail />} />
+              <Route path="/teams" element={<Teams />} />
+              <Route path="/teams/:id" element={<TeamDetail />} />
+              <Route path="/milestones" element={<Milestones />} />
+              <Route path="/tasks" element={<Tasks />} />
+              <Route path="/employees" element={<Employees />} />
+              <Route path="/ai/mira" element={<AiMira />} />
+              <Route path="/ai/leo" element={<AiLeo />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/help" element={<Help />} />
+              <Route path="*" element={<Dashboard />} />
+            </Route>
           </Routes>
-          </main>
-          <footer className="app-footer">
-            <div className="container d-flex justify-content-between flex-wrap gap-2">
-              <span>
-                <strong>ORION</strong> — Organizational Intelligence Platform
-              </span>
-              <span>Remember. Analyze. Predict. Decide.</span>
-            </div>
-          </footer>
-        </div>
-      </BrowserRouter>
+        </BrowserRouter>
+      </ThemeProvider>
     </AuthProvider>
   );
 }

@@ -19,6 +19,7 @@ export default function Tasks() {
   const [statusFilter, setStatusFilter] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [mineOnly, setMineOnly] = useState(false);
+  const [view, setView] = useState('table');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -69,9 +70,15 @@ export default function Tasks() {
   return (
     <div>
       <PageHeader
-        eyebrow="Manage"
-        title="My Tasks"
-        subtitle="Tasks assigned to you and your team — update status in one click."
+        eyebrow="NEXUS"
+        title="Tasks"
+        subtitle="Tasks assigned to you and your team — update status in one click, in a table or on a Kanban board."
+        actions={(
+          <span className="view-toggle" role="group" aria-label="Task view">
+            <button type="button" className={view === 'table' ? 'active' : ''} onClick={() => setView('table')} aria-pressed={view === 'table'}>Table</button>
+            <button type="button" className={view === 'kanban' ? 'active' : ''} onClick={() => setView('kanban')} aria-pressed={view === 'kanban'}>Kanban</button>
+          </span>
+        )}
       />
       {error && <div className="alert alert-danger">{error}</div>}
 
@@ -111,6 +118,53 @@ export default function Tasks() {
         <LoadingState message="Loading tasks…" />
       ) : visible.length === 0 ? (
         <EmptyState icon="○" title="No tasks match these filters" hint="Try clearing a filter or picking a different project." />
+      ) : view === 'kanban' ? (
+        <div className="kanban">
+          {[
+            { status: 'todo', label: 'To do' },
+            { status: 'in-progress', label: 'In progress' },
+            { status: 'done', label: 'Done' },
+            { status: 'blocked', label: 'Blocked' },
+          ].map((col) => {
+            const colTasks = visible.filter((t) => t.status === col.status);
+            return (
+              <section className="kanban-col" key={col.status} aria-label={`${col.label} tasks`}>
+                <div className="kanban-col__head">
+                  <span>{col.label}</span>
+                  <span className="badge bg-secondary">{colTasks.length}</span>
+                </div>
+                <div className="kanban-col__body">
+                  {colTasks.length === 0 && <p className="text-muted small mb-0 p-1">No tasks here.</p>}
+                  {colTasks.map((t) => (
+                    <article className="kanban-card" key={t._id}>
+                      <div className="kanban-card__title">{t.title}</div>
+                      <div className="kanban-card__meta">
+                        {t.projectId?.name || '—'} · {t.assignedTo?.name || 'Unassigned'} · due {formatDate(t.dueDate)}
+                      </div>
+                      {(t.dependsOn || []).length > 0 && (
+                        <div className="kanban-card__meta">
+                          Blocked by: {(t.dependsOn || []).map((d) => d.title).join(', ')}
+                        </div>
+                      )}
+                      <label className="visually-hidden" htmlFor={`kanban-${t._id}`}>Move {t.title} to</label>
+                      <select
+                        id={`kanban-${t._id}`}
+                        className="form-select form-select-sm mt-2"
+                        value={t.status}
+                        onChange={(e) => handleStatus(t, e.target.value)}
+                      >
+                        <option value="todo">To do</option>
+                        <option value="in-progress">In progress</option>
+                        <option value="done">Done</option>
+                        <option value="blocked">Blocked</option>
+                      </select>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <div className="table-responsive">
           <table className="table align-middle">

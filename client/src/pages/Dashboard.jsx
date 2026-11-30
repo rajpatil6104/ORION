@@ -18,16 +18,17 @@ import EmptyState from '../components/EmptyState';
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Title, Tooltip, Legend);
 
+// Dark-first palette (DEC-01) — chart colours match the design tokens.
 const STATUS_COLOURS = {
-  planned: '#94a3b8',
-  active: '#2563eb',
-  delayed: '#dc2626',
-  completed: '#15803d',
-  cancelled: '#cbd5e1',
-  todo: '#94a3b8',
-  'in-progress': '#2563eb',
-  done: '#15803d',
-  blocked: '#dc2626',
+  planned: '#68778d',
+  active: '#49a6ff',
+  delayed: '#f16b75',
+  completed: '#2ccb89',
+  cancelled: '#9aa8bd',
+  todo: '#68778d',
+  'in-progress': '#6c7cff',
+  done: '#2ccb89',
+  blocked: '#f16b75',
 };
 
 function formatDate(value) {
@@ -37,13 +38,22 @@ function formatDate(value) {
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
+  const [accuracy, setAccuracy] = useState(null);
+  const [delayInsight, setDelayInsight] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api
-      .dashboardSummary()
-      .then(setSummary)
+    Promise.all([
+      api.dashboardSummary(),
+      api.forecastAccuracy().catch(() => null),
+      api.insightDelayCauses().catch(() => null),
+    ])
+      .then(([s, a, d]) => {
+        setSummary(s);
+        setAccuracy(a);
+        setDelayInsight(d);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -54,32 +64,40 @@ export default function Dashboard() {
 
   const { counts, projectsByStatus, tasksByStatus, atRiskProjects, recentDecisions, upcomingDeadlines } = summary;
 
+  // Every KPI below is computed from real API data. No trends or
+  // comparisons are shown — they cannot be computed from the data.
+  const openTasks = counts.totalTasks - counts.tasksDone;
+  const completionPct = counts.totalProjects > 0
+    ? Math.round((counts.completedProjects / counts.totalProjects) * 100)
+    : 0;
+
   const cards = [
     { label: 'Active projects', value: counts.activeProjects, link: '/projects?status=active', accent: 'stat-card--blue' },
-    { label: 'Tasks due in 7 days', value: counts.tasksDueSoon, link: '/tasks', accent: 'stat-card--amber' },
-    { label: 'At-risk projects', value: counts.delayedProjects, link: '/projects?status=delayed', accent: 'stat-card--red' },
-    { label: 'Decisions recorded', value: counts.decisionsRecorded, link: '/continuum', accent: 'stat-card--teal' },
+    { label: 'Active employees', value: counts.totalEmployees, link: '/employees', accent: 'stat-card--teal' },
+    { label: 'Open tasks', value: openTasks, link: '/tasks', accent: 'stat-card--violet' },
+    { label: 'Project completion', value: `${completionPct}%`, link: '/projects', accent: 'stat-card--green', sub: `${counts.completedProjects} of ${counts.totalProjects} projects completed` },
+    { label: 'Identified risks', value: counts.delayedProjects, link: '/projects?status=delayed', accent: 'stat-card--red', sub: 'Delayed projects — the at-risk set' },
+    { label: 'Knowledge records', value: counts.decisionsRecorded, link: '/continuum', accent: 'stat-card--amber', sub: 'Decisions recorded in CONTINUUM' },
   ];
 
   return (
     <div>
       <PageHeader
         eyebrow="Overview"
-        title="Dashboard"
-        subtitle={`${counts.totalProjects} projects · ${counts.totalTasks} tasks (${counts.tasksDone} done) · ${counts.totalEmployees} employees`}
+        title="Organizational Intelligence Overview"
+        subtitle="Understand your organization's operations, knowledge, performance and emerging project risks."
       />
 
       <div className="row g-3 mb-4">
         {cards.map((c) => (
-          <div className="col-md-3 col-6" key={c.label}>
+          <div className="col-md-4 col-6" key={c.label}>
             <Link to={c.link} className="text-decoration-none stat-link">
               <div className={`card h-100 stat-card ${c.accent}`}>
                 <div className="card-body">
                   <div className="stat-value">{c.value}</div>
                   <div className="stat-label">{c.label}</div>
-                  <div className="small mt-2 fw-semibold" style={{ color: 'var(--orion-teal-dark)' }}>
-                    View →
-                  </div>
+                  {c.sub && <div className="small mt-1" style={{ color: 'var(--orion-secondary)' }}>{c.sub}</div>}
+                  <div className="small mt-2 fw-semibold stat-cta">View →</div>
                 </div>
               </div>
             </Link>
@@ -91,7 +109,8 @@ export default function Dashboard() {
         <div className="col-md-6">
           <div className="card h-100 chart-card">
             <div className="card-body">
-              <h2 className="h5 card-title">Projects by status</h2>
+              <span className="module-tag" style={{ '--module-colour': '#49a6ff' }}>NEXUS · Project Health</span>
+              <h2 className="h5 card-title mt-2">Project Health Overview</h2>
               <div className="chart-wrap">
                 <Doughnut
                   data={{
@@ -99,22 +118,26 @@ export default function Dashboard() {
                     datasets: [
                       {
                         data: projectsByStatus.map((s) => s.count),
-                        backgroundColor: projectsByStatus.map((s) => STATUS_COLOURS[s.status] || '#94a3b8'),
+                        backgroundColor: projectsByStatus.map((s) => STATUS_COLOURS[s.status] || '#68778d'),
                         borderWidth: 2,
-                        borderColor: '#ffffff',
+                        borderColor: '#141c2b',
                       },
                     ],
                   }}
-                  options={{ maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }}
+                  options={{ maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9aa8bd' } } } }}
                 />
               </div>
+              <p className="small text-muted mb-0 mt-2">
+                {counts.totalProjects} projects · {counts.activeProjects} active · {counts.delayedProjects} delayed · {counts.completedProjects} completed
+              </p>
             </div>
           </div>
         </div>
         <div className="col-md-6">
           <div className="card h-100 chart-card">
             <div className="card-body">
-              <h2 className="h5 card-title">Tasks by status</h2>
+              <span className="module-tag" style={{ '--module-colour': '#6c7cff' }}>NEXUS · Task Distribution</span>
+              <h2 className="h5 card-title mt-2">Task Distribution</h2>
               <div className="chart-wrap">
                 <Bar
                   data={{
@@ -123,24 +146,40 @@ export default function Dashboard() {
                       {
                         label: 'Tasks',
                         data: tasksByStatus.map((s) => s.count),
-                        backgroundColor: tasksByStatus.map((s) => STATUS_COLOURS[s.status] || '#94a3b8'),
+                        backgroundColor: tasksByStatus.map((s) => STATUS_COLOURS[s.status] || '#68778d'),
                         borderRadius: 6,
                       },
                     ],
                   }}
-                  options={{ maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { precision: 0 } } } }}
+                  options={{
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      y: { ticks: { precision: 0, color: '#9aa8bd' }, grid: { color: '#263247' } },
+                      x: { ticks: { color: '#9aa8bd' }, grid: { display: false } },
+                    },
+                  }}
                 />
               </div>
+              <p className="small text-muted mb-0 mt-2">
+                {counts.totalTasks} tasks · {counts.tasksDone} done · {counts.tasksDueSoon} due in the next 7 days
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="row g-3">
+      <div className="row g-3 mb-4">
         <div className="col-md-6">
           <div className="card h-100">
             <div className="card-body">
-              <h2 className="h5 card-title">At-risk projects</h2>
+              <span className="module-tag" style={{ '--module-colour': '#f16b75' }}>FORECAST · Risk Overview</span>
+              <h2 className="h5 card-title mt-2">Risk Overview</h2>
+              <p className="small text-muted">
+                Predictions are estimates, not guaranteed outcomes. {accuracy?.live
+                  ? `${accuracy.live.predictionsSaved || 0} prediction(s) saved, ${accuracy.live.withActualOutcome || 0} with an actual outcome recorded.`
+                  : 'Prediction history was not available.'}
+              </p>
               {atRiskProjects.length === 0 ? (
                 <EmptyState icon="✓" title="No at-risk projects" hint="Nothing is delayed or overdue right now." />
               ) : (
@@ -156,20 +195,55 @@ export default function Dashboard() {
                   ))}
                 </ul>
               )}
+              <p className="small mt-3 mb-0">
+                <Link to="/forecast">Open FORECAST — Risk Intelligence →</Link>
+              </p>
             </div>
           </div>
         </div>
         <div className="col-md-6">
           <div className="card h-100">
             <div className="card-body">
-              <h2 className="h5 card-title">Recent decisions</h2>
+              <span className="module-tag" style={{ '--module-colour': '#35c8b1' }}>CONTINUUM · Intelligence Highlights</span>
+              <h2 className="h5 card-title mt-2">Intelligence Highlights</h2>
+              {delayInsight?.insight ? (
+                <p className="insight-note">
+                  <span className="insight-note__tag">Generated insight — INSIGHT</span>
+                  {delayInsight.insight}
+                </p>
+              ) : (
+                <p className="text-muted">No generated insight available right now.</p>
+              )}
+              {accuracy?.training?.bestModel && (
+                <p className="insight-note">
+                  <span className="insight-note__tag">Generated insight — FORECAST</span>
+                  Best model {accuracy.training.bestModel}: accuracy {accuracy.training.bestAccuracy}, F1{' '}
+                  {accuracy.training.bestF1 ?? '—'} on {accuracy.training.testSize} seeded test projects.
+                  Seed-data pipeline check only — not proof of a strong model.
+                </p>
+              )}
+              <p className="small text-muted mb-0">
+                Generated insights are computed from live data by INSIGHT and FORECAST. Static text on this
+                page is labelled as such and never presented as analysis.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="row g-3">
+        <div className="col-md-6">
+          <div className="card h-100">
+            <div className="card-body">
+              <span className="module-tag" style={{ '--module-colour': '#f4b942' }}>Organizational Activity</span>
+              <h2 className="h5 card-title mt-2">Recent decisions</h2>
               {recentDecisions.length === 0 ? (
                 <EmptyState icon="○" title="No decisions recorded yet" hint="Record decisions in CONTINUUM to build the organisation's memory." />
               ) : (
                 <ul className="list-group list-group-flush">
                   {recentDecisions.map((d) => (
                     <li className="list-group-item" key={d._id}>
-                      <strong>{d.title}</strong>
+                      <Link to={`/continuum/${d._id}`}><strong>{d.title}</strong></Link>
                       <span className="text-muted small d-block">
                         {d.projectId?.name || '—'} · {d.category} · {formatDate(d.date)}
                       </span>
@@ -180,33 +254,35 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="card mt-3">
-        <div className="card-body">
-          <h2 className="h5 card-title">Upcoming deadlines (next 7 days)</h2>
-          {upcomingDeadlines.length === 0 ? (
-            <EmptyState icon="○" title="Nothing due in the next 7 days" />
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-sm mb-0">
-                <thead>
-                  <tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Due</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {upcomingDeadlines.map((t) => (
-                    <tr key={t._id}>
-                      <td>{t.title}</td>
-                      <td>{t.projectId?.name || '—'}</td>
-                      <td>{t.assignedTo?.name || 'Unassigned'}</td>
-                      <td>{formatDate(t.dueDate)}</td>
-                      <td><span className="badge bg-secondary">{t.status}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className="col-md-6">
+          <div className="card h-100">
+            <div className="card-body">
+              <span className="module-tag" style={{ '--module-colour': '#f4b942' }}>Organizational Activity</span>
+              <h2 className="h5 card-title mt-2">Upcoming deadlines (next 7 days)</h2>
+              {upcomingDeadlines.length === 0 ? (
+                <EmptyState icon="○" title="Nothing due in the next 7 days" />
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-sm mb-0">
+                    <thead>
+                      <tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Due</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {upcomingDeadlines.map((t) => (
+                        <tr key={t._id}>
+                          <td>{t.title}</td>
+                          <td>{t.projectId?.name || '—'}</td>
+                          <td>{t.assignedTo?.name || 'Unassigned'}</td>
+                          <td>{formatDate(t.dueDate)}</td>
+                          <td><span className="badge bg-secondary">{t.status}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

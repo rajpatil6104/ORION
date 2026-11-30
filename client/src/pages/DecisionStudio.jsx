@@ -172,10 +172,12 @@ export default function DecisionStudio() {
 
       <div className="card">
         <div className="card-body">
-          <h2 className="h5">Scenario Simulator — what if?</h2>
+          <span className="module-tag" style={{ '--module-colour': '#6c7cff' }}>CATALYST — Scenario Workspace</span>
+          <h2 className="h5 mt-2">CATALYST — Scenario Simulator</h2>
           <p className="text-muted">
-            Change a variable and re-run the FORECAST calculation. This is arithmetic
-            through the prediction model, not a Digital Twin.
+            Change a variable and re-run the FORECAST calculation to compare the baseline against the
+            simulated outcome. This is arithmetic through the prediction model, not a Digital Twin —
+            and there are no saved scenarios.
           </p>
           <div className="row g-3">
             <div className="col-md-4">
@@ -211,15 +213,32 @@ export default function DecisionStudio() {
           </button>
           {simulation && (
             <div className="mt-3">
-              <p className="mb-1">
-                <strong>Current:</strong> {simulation.current.successProbability}% success,{' '}
-                {simulation.current.predictedDays} days ({simulation.current.riskLevel} risk).
-              </p>
-              <p className="mb-1">
-                <strong>Simulated:</strong> {simulation.simulated.successProbability}% success,{' '}
-                {simulation.simulated.predictedDays} days ({simulation.simulated.riskLevel} risk).
-              </p>
-              <p className="mb-0">
+              <div className="compare-grid">
+                <div className="compare-card">
+                  <div className="compare-card__label">Baseline — before</div>
+                  <div className="compare-card__value">{simulation.current.successProbability}% success</div>
+                  <p className="mb-0 small text-muted">
+                    {simulation.current.predictedDays} predicted days ({simulation.current.riskLevel} risk)
+                  </p>
+                </div>
+                <div className="compare-card compare-card--simulated">
+                  <div className="compare-card__label">Simulated — after</div>
+                  <div className="compare-card__value">{simulation.simulated.successProbability}% success</div>
+                  <p className="mb-1 small text-muted">
+                    {simulation.simulated.predictedDays} predicted days ({simulation.simulated.riskLevel} risk)
+                  </p>
+                  <p className="mb-0">
+                    <span className={`compare-card__delta ${simulation.successChange > 0 ? 'compare-card__delta--up' : simulation.successChange < 0 ? 'compare-card__delta--down' : 'compare-card__delta--flat'}`}>
+                      {simulation.successChange > 0 ? `+${simulation.successChange}%` : `${simulation.successChange}%`} success
+                    </span>
+                    {' · '}
+                    <span className={`compare-card__delta ${simulation.daysSaved > 0 ? 'compare-card__delta--up' : simulation.daysSaved < 0 ? 'compare-card__delta--down' : 'compare-card__delta--flat'}`}>
+                      {simulation.daysSaved > 0 ? `${simulation.daysSaved} day(s) saved` : simulation.daysSaved < 0 ? `${-simulation.daysSaved} extra day(s)` : 'no change in days'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <p className="mt-2 mb-0 small">
                 {simulation.daysSaved > 0
                   ? `That saves ${simulation.daysSaved} day(s) and moves success by ${simulation.successChange > 0 ? '+' : ''}${simulation.successChange}%.`
                   : simulation.daysSaved < 0
