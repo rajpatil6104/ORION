@@ -1,6 +1,7 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
 const { predict, analyse } = require('../services/pythonService');
+const fallback = require('../services/nodeFallback');
 const Prediction = require('../models/Prediction');
 const Project = require('../models/Project');
 const { actualOutcomeFor } = require('../utils/outcomes');
@@ -12,6 +13,30 @@ router.use(protect);
 
 function isObjectId(id) {
   return /^[a-f0-9]{24}$/i.test(id);
+}
+
+// Fallback policy (2026-11-30, live failure) — see routes/insight.js:
+// the Python ml-service is PRIMARY; on ANY failure the same result is
+// computed in Node from the same MongoDB and marked
+// source: 'node-fallback'. A prediction made by the fallback is always
+// the rule-based baseline (modelUsed: 'rule-based-baseline') — Node
+// cannot load the trained .pkl files.
+async function analyseOrFallback(path, fallbackFn) {
+  try {
+    return await analyse(path);
+  } catch (err) {
+    console.error(`FORECAST fallback for ${path}: Python service failed (${err.status || err.message}) — serving Node fallback`);
+    return fallbackFn();
+  }
+}
+
+async function predictOrFallback(projectId, overrides) {
+  try {
+    return await predict(`/predict/project/${projectId}`, { overrides });
+  } catch (err) {
+    console.error(`FORECAST fallback for /predict/project/${projectId}: Python service failed (${err.status || err.message}) — serving Node fallback`);
+    return fallback.predictProject(projectId, overrides);
+  }
 }
 
 // POST /api/forecast/predict/:projectId — run FORECAST for one project and
@@ -26,9 +51,7 @@ router.post('/predict/:projectId', async (req, res, next) => {
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
-    const result = await predict(`/predict/project/${req.params.projectId}`, {
-      overrides: req.body?.overrides || {},
-    });
+    const result = await predictOrFallback(req.params.projectId, req.body?.overrides || {});
     // If the project is already finished, its actual outcome is known
     // right now — record it on the new prediction instead of leaving
     // actualOutcome empty forever (P0 fix).
@@ -69,7 +92,7 @@ router.get('/history/:projectId', async (req, res, next) => {
 // GET /api/forecast/accuracy — training metrics + live predicted-vs-actual.
 router.get('/accuracy', async (req, res, next) => {
   try {
-    const data = await analyse('/predict/accuracy');
+    const data = await analyseOrFallback('/predict/accuracy', () => fallback.forecastAccuracy());
     return res.json({ success: true, data });
   } catch (err) {
     return next(err);
@@ -79,7 +102,7 @@ router.get('/accuracy', async (req, res, next) => {
 // GET /api/forecast/models — which models are trained and how accurate.
 router.get('/models', async (req, res, next) => {
   try {
-    const data = await analyse('/predict/models');
+    const data = await analyseOrFallback('/predict/models', () => fallback.forecastModels());
     return res.json({ success: true, data });
   } catch (err) {
     return next(err);

@@ -70,6 +70,22 @@ Code-side fixes (commit on `main`, Render auto-redeploys on push):
    plan or a smaller dependency set), or nothing at all (deploy
    never finished — check Events).
 
+## Node fallback — INSIGHT/FORECAST stay up when the ml-service is down
+
+Added 2026-11-30 (live failure: the ml-service crash-loops on Render
+when an `/analyse` or `/predict` endpoint runs, so INSIGHT and
+FORECAST 502 even though `/health` answers 200). The Node backend now
+falls back to computing the same result from the same MongoDB
+(`server/services/nodeFallback.js`, covered by
+`server/tests/fallback.test.js`) whenever the Python service fails for
+any reason — 502/503/401/timeout/connection error. Fallback responses
+carry `source: 'node-fallback'`; the Python service is still primary
+and its numbers are used unchanged when it answers. **This keeps the
+pages up — it does NOT fix the ml-service crash.** The crash itself
+still needs its root cause, and that needs the Render Logs (step 4
+above): trigger `/analyse/delay-causes` once, then paste the last
+~20 lines of `orion-ml-service` → Logs.
+
 ## Training models on Render (after the service is healthy)
 
 Render Shell on `orion-ml-service`:

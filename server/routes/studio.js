@@ -1,6 +1,7 @@
 const express = require('express');
 const { protect, authorize } = require('../middleware/auth');
 const { predict, analyse } = require('../services/pythonService');
+const fallback = require('../services/nodeFallback');
 const { askLLM, llmConfigured } = require('../services/llmService');
 const Project = require('../models/Project');
 const Task = require('../models/Task');
@@ -14,6 +15,18 @@ router.use(protect);
 
 function isObjectId(id) {
   return /^[a-f0-9]{24}$/i.test(id);
+}
+
+// Fallback policy (2026-11-30, live failure) — see routes/insight.js:
+// the Python ml-service is PRIMARY; on ANY failure the same prediction
+// is computed in Node (rule-based baseline, source: 'node-fallback').
+async function predictOrFallback(projectId, overrides) {
+  try {
+    return await predict(`/predict/project/${projectId}`, { overrides });
+  } catch (err) {
+    console.error(`Studio fallback for /predict/project/${projectId}: Python service failed (${err.status || err.message}) — serving Node fallback`);
+    return fallback.predictProject(projectId, overrides);
+  }
 }
 
 /**
@@ -43,7 +56,7 @@ async function buildContext(projectId) {
     : null;
   if (!forecast) {
     // No saved prediction yet — run one (and save it, like FORECAST does).
-    const result = await predict(`/predict/project/${projectId}`, { overrides: {} });
+    const result = await predictOrFallback(projectId, {});
     const saved = await Prediction.create({
       projectId: project._id,
       successProbability: result.successProbability,
@@ -134,9 +147,7 @@ async function templatedRecommendation(ctx) {
   // what the same prediction model says.
   let improvement = '';
   try {
-    const simulated = await predict(`/predict/project/${project._id}`, {
-      overrides: { teamSizeDelta: 2 },
-    });
+    const simulated = await predictOrFallback(String(project._id), { teamSizeDelta: 2 });
     const daysSaved = forecast.predictedDays - simulated.predictedDays;
     improvement = daysSaved > 0
       ? `Adding 2 developers moves the simulated completion from ${forecast.predictedDays} to ${simulated.predictedDays} days — ${daysSaved} day(s) sooner — and success probability from ${forecast.successProbability}% to ${simulated.successProbability}%.`
@@ -320,10 +331,8 @@ router.post('/simulate', authorize('admin', 'manager'), async (req, res, next) =
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
     const [current, simulated] = await Promise.all([
-      predict(`/predict/project/${projectId}`, { overrides: {} }),
-      predict(`/predict/project/${projectId}`, {
-        overrides: { teamSizeDelta, deadlineDaysDelta, scopeChangesDelta },
-      }),
+      predictOrFallback(projectId, {}),
+      predictOrFallback(projectId, { teamSizeDelta, deadlineDaysDelta, scopeChangesDelta }),
     ]);
     return res.json({
       success: true,

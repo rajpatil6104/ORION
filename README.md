@@ -334,8 +334,25 @@ and logs a warning — local-dev-only behaviour.)
 
 Check it is up: `GET http://127.0.0.1:8000/health`. The Node backend
 proxies `/api/insight/*` and `/api/forecast/*` to it (`ML_SERVICE_URL`
-in the backend `.env`, default `http://127.0.0.1:8000`). If it is not
-running, INSIGHT and FORECAST return a clear 503 telling you to start it.
+in the backend `.env`, default `http://127.0.0.1:8000`).
+
+**Node fallback (2026-11-30):** if the Python service fails for any
+reason (502 crash, 503, 401 token error, timeout, connection error),
+INSIGHT, FORECAST and Decision Studio / CATALYST no longer fail — the
+Node backend computes the same result from the same MongoDB
+(`server/services/nodeFallback.js`) and marks it
+`source: 'node-fallback'`. The Python service is still PRIMARY: when
+it answers, its numbers are used unchanged. The fallback is a faithful
+port of the Python analytics (`ml-service/app.py`) and the rule-based
+baseline (`ml-service/features.py`) — same fields, same insight
+sentences, same risk formula — and a fallback prediction is always
+the rule-based baseline (`modelUsed: 'rule-based-baseline'`), because
+Node cannot load the trained `.pkl` files. `GET /api/forecast/models`
+and `/api/forecast/accuracy` fall back to the committed
+`ml-service/models/metrics.json` plus the live Predictions collection.
+The fallback keeps the pages up; it does NOT fix the Python service —
+if the ml-service keeps crashing, read its Render Logs (see
+`docs/render-ml-service.md`) and fix the underlying crash.
 
 ### Train the FORECAST models (Phase 5) — optional but recommended
 
