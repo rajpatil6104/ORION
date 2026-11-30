@@ -43,8 +43,10 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
-  async function register(name, email, password, role) {
-    const data = await api.register({ name, email, password, role });
+  async function register(name, email, password) {
+    // No role is sent: the server always creates 'employee' accounts
+    // (P0 fix — self-registration used to accept a role from the client).
+    const data = await api.register({ name, email, password });
     saveSession(data);
     return data.user;
   }

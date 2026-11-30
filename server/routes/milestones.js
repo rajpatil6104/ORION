@@ -65,7 +65,7 @@ router.get('/', async (req, res) => {
       pagination: paginationMeta(total, { limit, skip }),
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -77,7 +77,7 @@ router.get('/project/:projectId/tracker', async (req, res) => {
     const milestones = await Milestone.find({ projectId: project._id });
     return res.json({ success: true, data: trackerSummary(milestones) });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -95,7 +95,7 @@ router.get('/project/:projectId', async (req, res) => {
       data: { milestones: milestones.map(withEffective), tracker: trackerSummary(milestones) },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -108,7 +108,7 @@ router.get('/:id', async (req, res) => {
     if (!milestone) return res.status(404).json({ success: false, message: 'Milestone not found' });
     return res.json({ success: true, data: withEffective(milestone) });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -124,7 +124,7 @@ router.post('/', authorize('admin', 'manager'), async (req, res) => {
     return res.status(201).json({ success: true, data: withEffective(milestone) });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -143,7 +143,7 @@ router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
     return res.json({ success: true, data: withEffective(milestone) });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -155,7 +155,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
     await Task.updateMany({ milestoneId: milestone._id }, { $set: { milestoneId: null } });
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 

@@ -89,7 +89,7 @@ router.get('/summary', async (req, res) => {
       },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 

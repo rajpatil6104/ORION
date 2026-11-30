@@ -101,7 +101,7 @@ export default function Forecast() {
           </div>
           <p className="small text-muted mt-3 mb-0">
             Model: {models?.trained
-              ? `${models.bestModel} (accuracy ${models.bestAccuracy} on the test split)`
+              ? `${models.bestModel} — seed-data pipeline check: accuracy ${models.bestAccuracy} on ${models.bestF1 !== undefined && models.bestF1 !== null ? `F1 ${models.bestF1}, PR-AUC ${models.bestPRAuc ?? '—'}, ` : ''}a small test set of seeded demo projects. Not proof of a strong model.`
               : 'rule-based baseline — no trained model yet, run `python train.py` in ml-service to train one.'}
           </p>
         </div>
@@ -195,12 +195,18 @@ export default function Forecast() {
               <div>
                 <p className="mb-1">
                   Best model: <strong>{accuracy.training.bestModel}</strong> — accuracy{' '}
-                  <strong>{accuracy.training.bestAccuracy}</strong> on {accuracy.training.testSize} test projects
+                  <strong>{accuracy.training.bestAccuracy}</strong>, F1{' '}
+                  <strong>{accuracy.training.bestF1 ?? '—'}</strong>, PR-AUC{' '}
+                  <strong>{accuracy.training.bestPRAuc ?? '—'}</strong> on {accuracy.training.testSize} test projects
                   (trained on {accuracy.training.trainSize}).
+                  <span className="d-block small text-muted">
+                    Seed-data pipeline check only — a small test set of seeded demo projects, not proof of a strong model.
+                    {accuracy.training.split ? ` Split: ${accuracy.training.split}.` : ''}
+                  </span>
                 </p>
                 <p className="mb-1 small text-muted">
                   {Object.entries(accuracy.training.models || {}).map(([name, m]) => (
-                    <span key={name} className="d-block">{name}: {m.accuracy}</span>
+                    <span key={name} className="d-block">{name}: accuracy {m.accuracy}, F1 {m.f1 ?? '—'}, PR-AUC {m.prAuc ?? '—'}</span>
                   ))}
                   Days regression MAE: {accuracy.training.daysRegressorMAE ?? '—'} day(s).
                 </p>
@@ -216,8 +222,8 @@ export default function Forecast() {
                 : '.'}
             </p>
             <p className="small text-muted mt-2 mb-0">
-              Accuracy is modest on seeded data — the pipeline and feature importance matter
-              more than an inflated number.
+              Scores are measured on seeded demo data — what matters is that the pipeline
+              runs end to end, not an inflated accuracy number.
             </p>
           </div></div>
         </div>

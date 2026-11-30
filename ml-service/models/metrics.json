@@ -1,25 +1,31 @@
 {
-  "trainedAt": "2026-11-29T11:33:02.877236+00:00",
+  "trainedAt": "2026-11-30T07:48:05.183899+00:00",
   "trainSize": 33,
   "testSize": 11,
+  "split": "temporal \u2014 train on the earliest projects, test on the latest 25%",
   "finishedProjects": 44,
   "delayedProjects": 11,
   "models": {
     "logistic-regression": {
-      "accuracy": 1.0
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "prAuc": 1.0
     },
     "decision-tree": {
-      "accuracy": 1.0
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "prAuc": 1.0
     },
     "random-forest": {
-      "accuracy": 1.0
-    },
-    "xgboost": {
-      "accuracy": 1.0
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "prAuc": 1.0
     }
   },
   "bestModel": "logistic-regression",
   "bestAccuracy": 1.0,
+  "bestF1": 1.0,
+  "bestPRAuc": 1.0,
   "confusionMatrix": {
     "labels": [
       "on-time",
@@ -36,24 +42,25 @@
       ]
     ]
   },
-  "daysRegressorMAE": 8.9,
-  "featureImportances": {
-    "plannedDurationDays": 0.025,
-    "teamSize": 0.007,
-    "taskCount": 0.02,
-    "managerOnTimePct": 0.362,
-    "teamOnTimePct": 0.406,
-    "avgOpenTasksPerMember": 0.138,
-    "scopeChanges": 0.018,
-    "priorityLevel": 0.216,
-    "progressPct": 1.259,
-    "elapsedPct": 0.088,
-    "behindPct": 1.259,
-    "blockedTasks": 0.14,
-    "doneTasksPct": 0.075,
-    "decisionsCount": 0.026,
+  "daysRegressorMAE": 9.1,
+  "featureSignalStrengths": {
+    "plannedDurationDays": 0.001,
+    "teamSize": 0.024,
+    "taskCount": 0.008,
+    "managerOnTimePct": 0.323,
+    "teamOnTimePct": 0.441,
+    "avgOpenTasksPerMember": 0.102,
+    "scopeChanges": 0.14,
+    "priorityLevel": 0.033,
+    "progressPct": 1.295,
+    "elapsedPct": 0.0,
+    "behindPct": 1.295,
+    "blockedTasks": 0.107,
+    "doneTasksPct": 0.034,
+    "decisionsCount": 0.007,
     "pendingDecisions": 0.108
   },
+  "featureSignalType": "abs-coefficients",
   "features": [
     "plannedDurationDays",
     "teamSize",
@@ -71,5 +78,5 @@
     "decisionsCount",
     "pendingDecisions"
   ],
-  "note": "Accuracy is modest on seeded data \u2014 report the pipeline and feature importance, not an inflated number (plan section 7)."
+  "note": "Seed-data pipeline check only: accuracy/F1/PR-AUC are measured on a small test set of seeded demo projects (n=testSize) and are NOT proof of a strong model. Signal strengths are importances for tree models and |coefficients| for logistic regression \u2014 see featureSignalType; never present them as importances."
 }

@@ -92,7 +92,7 @@ router.get('/', async (req, res) => {
     }));
     return res.json({ success: true, data, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -113,7 +113,7 @@ router.get('/:id', async (req, res) => {
       data: { ...team.toObject(), ...capacity, activeProjects },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -135,7 +135,7 @@ router.post('/', authorize('admin', 'manager'), async (req, res) => {
     return res.status(201).json({ success: true, data: populated });
   } catch (err) {
     const status = err.name === 'ValidationError' || err.code === 11000 ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -162,7 +162,7 @@ router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
     return res.json({ success: true, data: team });
   } catch (err) {
     const status = err.name === 'ValidationError' || err.code === 11000 ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -180,7 +180,7 @@ router.post('/:id/members', authorize('admin', 'manager'), async (req, res) => {
     await syncMemberTeamIds(team._id, team.members);
     return res.json({ success: true, data: team });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -196,7 +196,7 @@ router.delete('/:id/members/:employeeId', authorize('admin', 'manager'), async (
     await Employee.updateOne({ _id: req.params.employeeId, teamId: team._id }, { $set: { teamId: null } });
     return res.json({ success: true, data: team });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -209,7 +209,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
     await Employee.updateMany({ teamId: team._id }, { $set: { teamId: null } });
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 

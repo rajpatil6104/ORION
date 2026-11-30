@@ -12,10 +12,13 @@ Random Forest (main classifier), XGBoost (comparison, skipped with a clear
 note if xgboost is not installed), Random Forest Regressor for days.
 
 Outputs (ml-service/models/metrics.json — committed, it is plain JSON):
-  per-model accuracy, the best model's confusion matrix, feature
-  importances, train/test sizes, and the training date. With seeded +
-  limited data the accuracy will be modest — this script reports the
-  pipeline honestly instead of inflating a number.
+  per-model accuracy, F1 and PR-AUC, the best model's confusion matrix,
+  model signal strengths (importances for tree models, |coefficients|
+  for logistic regression — never called "importances"), train/test
+  sizes, and the training date. The split is TEMPORAL (train on the
+  earliest projects, test on the latest). With seeded + limited data
+  the scores will be modest — this script reports the pipeline honestly
+  instead of inflating a number.
 
 The saved .pkl model files are NOT committed (binary files, and they can
 be regenerated any time with this script). Without them, /predict falls
@@ -57,11 +60,42 @@ def load_data():
     return data
 
 
+def temporal_train_test_split(rows, test_fraction=0.25):
+    """TEMPORAL split: rows ordered by project start date; the LAST
+    `test_fraction` (the most recent projects) are the test set. No
+    shuffling, no stratification — a model must be tested on projects
+    from *after* the ones it trained on, or it looks better than it is.
+    Returns (X_train, X_test, y_train, y_test, rows_sorted)."""
+    rows_sorted = rows.sort_values("startDate", na_position="last").reset_index(drop=True)
+    X = rows_sorted[FEATURES]
+    y = rows_sorted["delayed"].astype(int)
+    n_test = max(1, int(round(len(rows_sorted) * test_fraction)))
+    return (X.iloc[:-n_test], X.iloc[-n_test:], y.iloc[:-n_test], y.iloc[-n_test:],
+            rows_sorted)
+
+
+def model_scores(model, X_test, y_test):
+    """accuracy + F1 + PR-AUC for one fitted model on the test set.
+    F1/PR-AUC are computed on the delayed class (accuracy alone on a
+    mostly-on-time test set hides a model that never predicts a delay).
+    PR-AUC is None when the test set has only one class."""
+    from sklearn.metrics import accuracy_score, average_precision_score, f1_score
+    y_pred = model.predict(X_test)
+    acc = round(float(accuracy_score(y_test, y_pred)), 3)
+    f1 = round(float(f1_score(y_test, y_pred, zero_division=0)), 3)
+    pr_auc = None
+    if len(set(y_test.tolist())) >= 2:
+        try:
+            pr_auc = round(float(average_precision_score(y_test, model.predict_proba(X_test)[:, 1])), 3)
+        except Exception:
+            pr_auc = None
+    return {"accuracy": acc, "f1": f1, "prAuc": pr_auc}
+
+
 def main():
     from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
     from sklearn.linear_model import LogisticRegression
-    from sklearn.metrics import accuracy_score, confusion_matrix
-    from sklearn.model_selection import train_test_split
+    from sklearn.metrics import confusion_matrix, f1_score
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
     from sklearn.tree import DecisionTreeClassifier
@@ -88,12 +122,9 @@ def main():
 
     X = rows[FEATURES]
     y = rows["delayed"].astype(int)
-    # Small data: a stratified split needs at least 2 of each class in test.
-    can_stratify = y.value_counts().min() >= 4
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.25, random_state=42,
-        stratify=y if can_stratify else None,
-    )
+    X_train, X_test, y_train, y_test, rows_sorted = temporal_train_test_split(rows)
+    print(f"  Temporal split: train {len(X_train)} (earliest projects), "
+          f"test {len(X_test)} (latest projects)")
 
     models = {
         "logistic-regression": Pipeline([
@@ -107,41 +138,61 @@ def main():
         models["xgboost"] = XGBClassifier(
             n_estimators=100, max_depth=3, eval_metric="logloss", random_state=42)
 
+    def _pr_auc(model, X_, y_):
+        return model_scores(model, X_, y_)["prAuc"]
+
     results = {}
     best_name, best_acc, best_model = None, -1.0, None
     for name, model in models.items():
         model.fit(X_train, y_train)
-        acc = accuracy_score(y_test, model.predict(X_test))
-        results[name] = {"accuracy": round(float(acc), 3)}
-        print(f"  {name}: accuracy {acc:.3f}")
+        scores = model_scores(model, X_test, y_test)
+        acc = scores["accuracy"]
+        results[name] = scores
+        print(f"  {name}: accuracy {acc:.3f}, F1 {scores['f1']:.3f}, PR-AUC {scores['prAuc']}")
         if acc > best_acc:
             best_name, best_acc, best_model = name, acc, model
 
-    # Days regression on finished projects with a known actual duration.
-    reg_rows = rows.dropna(subset=["actualDays"])
+    # Days regression on finished projects with a known actual duration
+    # (temporal split too: train on the earliest, test on the latest).
+    reg_rows = rows_sorted.dropna(subset=["actualDays"])
     reg_acc = None
     regressor = RandomForestRegressor(n_estimators=100, random_state=42)
     if len(reg_rows) >= 10:
-        Xr_train, Xr_test, yr_train, yr_test = train_test_split(
-            reg_rows[FEATURES], reg_rows["actualDays"], test_size=0.25, random_state=42)
+        n_reg_test = max(1, int(round(len(reg_rows) * 0.25)))
+        Xr_train, Xr_test = reg_rows[FEATURES].iloc[:-n_reg_test], reg_rows[FEATURES].iloc[-n_reg_test:]
+        yr_train, yr_test = reg_rows["actualDays"].iloc[:-n_reg_test], reg_rows["actualDays"].iloc[-n_reg_test:]
         regressor.fit(Xr_train, yr_train)
         from sklearn.metrics import mean_absolute_error
         reg_acc = round(float(mean_absolute_error(yr_test, regressor.predict(Xr_test))), 1)
         print(f"  random-forest-regressor: MAE {reg_acc} days on {len(yr_test)} test projects")
     else:
-        regressor.fit(X[FEATURES], rows["actualDays"].fillna(rows[FEATURES[0]]))
+        regressor.fit(rows_sorted[FEATURES], rows_sorted["actualDays"].fillna(rows_sorted[FEATURES[0]]))
         print("  regressor trained on all rows (too few finished projects for a test split)")
 
-    importances = {}
+    # Model signal strengths (P0 fix — this used to be called
+    # "featureImportances", which is wrong for the best model when it is
+    # logistic regression: those numbers are |coefficients| of the
+    # standardised features, they are unbounded and can exceed 1
+    # (progressPct and behindPct were 1.259 in the old metrics.json).
+    # For tree models the values ARE importances (they sum to ~1); for
+    # logistic regression they are |coefficients|. The field name and
+    # `featureSignalType` say which one it is — never call either one
+    # "importances" in the UI.
+    signal_strengths = {}
+    signal_type = None
     if hasattr(best_model, "feature_importances_"):
-        importances = {f: round(float(v), 3) for f, v in
-                       zip(FEATURES, best_model.feature_importances_)}
+        signal_strengths = {f: round(float(v), 3) for f, v in
+                            zip(FEATURES, best_model.feature_importances_)}
+        signal_type = "importances"
     elif hasattr(best_model, "named_steps"):
         clf = best_model.named_steps.get("clf")
         if hasattr(clf, "coef_"):
-            importances = {f: round(float(abs(v)), 3) for f, v in zip(FEATURES, clf.coef_[0])}
+            signal_strengths = {f: round(float(abs(v)), 3) for f, v in zip(FEATURES, clf.coef_[0])}
+            signal_type = "abs-coefficients"
 
     y_pred = best_model.predict(X_test)
+    best_f1 = round(float(f1_score(y_test, y_pred, zero_division=0)), 3)
+    best_pr_auc = _pr_auc(best_model, X_test, y_test)
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1]).tolist()
 
     MODELS_DIR.mkdir(exist_ok=True)
@@ -151,17 +202,25 @@ def main():
         "trainedAt": datetime.now(timezone.utc).isoformat(),
         "trainSize": int(len(X_train)),
         "testSize": int(len(X_test)),
+        "split": "temporal — train on the earliest projects, test on the latest 25%",
         "finishedProjects": int(len(rows)),
         "delayedProjects": int(rows["delayed"].sum()),
         "models": results,
         "bestModel": best_name,
         "bestAccuracy": round(float(best_acc), 3),
+        "bestF1": best_f1,
+        "bestPRAuc": best_pr_auc,
         "confusionMatrix": {"labels": ["on-time", "delayed"], "matrix": cm},
         "daysRegressorMAE": reg_acc,
-        "featureImportances": importances,
+        "featureSignalStrengths": signal_strengths,
+        "featureSignalType": signal_type,
         "features": FEATURES,
-        "note": "Accuracy is modest on seeded data — report the pipeline and "
-                "feature importance, not an inflated number (plan section 7).",
+        "note": "Seed-data pipeline check only: accuracy/F1/PR-AUC are "
+                "measured on a small test set of seeded demo projects "
+                "(n=testSize) and are NOT proof of a strong model. "
+                "Signal strengths are importances for tree models and "
+                "|coefficients| for logistic regression — see "
+                "featureSignalType; never present them as importances.",
     }
     (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(f"Best model: {best_name} (accuracy {best_acc:.3f}) — saved to {MODELS_DIR}")

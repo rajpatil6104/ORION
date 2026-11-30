@@ -3,6 +3,7 @@ const { protect } = require('../middleware/auth');
 const { predict, analyse } = require('../services/pythonService');
 const Prediction = require('../models/Prediction');
 const Project = require('../models/Project');
+const { actualOutcomeFor } = require('../utils/outcomes');
 
 const router = express.Router();
 
@@ -28,6 +29,9 @@ router.post('/predict/:projectId', async (req, res, next) => {
     const result = await predict(`/predict/project/${req.params.projectId}`, {
       overrides: req.body?.overrides || {},
     });
+    // If the project is already finished, its actual outcome is known
+    // right now — record it on the new prediction instead of leaving
+    // actualOutcome empty forever (P0 fix).
     const saved = await Prediction.create({
       projectId: project._id,
       successProbability: result.successProbability,
@@ -36,10 +40,11 @@ router.post('/predict/:projectId', async (req, res, next) => {
       predictedDelayDays: result.predictedDelayDays,
       modelUsed: result.modelUsed,
       topFactors: result.topFactors || [],
+      actualOutcome: actualOutcomeFor(project),
     });
     return res.status(201).json({
       success: true,
-      data: { ...result, predictionId: saved._id, savedAt: saved.date },
+      data: { ...result, predictionId: saved._id, savedAt: saved.date, actualOutcome: saved.actualOutcome },
     });
   } catch (err) {
     return next(err);

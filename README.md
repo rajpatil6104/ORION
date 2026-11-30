@@ -141,8 +141,12 @@ data.
     plus a Random Forest Regressor for predicted days — trained on the
     seeded finished-project history (60 projects). Run `python train.py`
     in ml-service to train; it saves the best model and writes
-    `ml-service/models/metrics.json` (per-model accuracy, confusion
-    matrix, feature importances). The saved `.pkl` files are regenerated
+    `ml-service/models/metrics.json` (per-model accuracy, F1 and PR-AUC,
+    confusion matrix, model signal strengths — importances for tree
+    models, |coefficients| for logistic regression — on a TEMPORAL
+    split: train on the earliest projects, test on the latest).
+    Scores are a seed-data pipeline check only, not proof of a strong
+    model. The saved `.pkl` files are regenerated
     locally and are not committed; without them `/predict` uses the
     baseline and says so honestly.
   - **Python endpoints:** `POST /predict/project/:id` (with optional
@@ -298,6 +302,13 @@ copy .env.example .env        # Windows — set MONGODB_URI (same Atlas cluster 
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
+Set `ML_SERVICE_TOKEN` to the SAME long random value in `ml-service/.env`
+and in the backend `.env` (repo root) — generate one with
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+Without a matching token, INSIGHT/FORECAST return 401 from the Python
+service. (If no token is set at all, the service still answers locally
+and logs a warning — local-dev-only behaviour.)
+
 Check it is up: `GET http://127.0.0.1:8000/health`. The Node backend
 proxies `/api/insight/*` and `/api/forecast/*` to it (`ML_SERVICE_URL`
 in the backend `.env`, default `http://127.0.0.1:8000`). If it is not
@@ -390,15 +401,18 @@ them — `render.yaml` marks them `sync: false`):
 | `orion-api` | `JWT_SECRET` | a long random string (generate a fresh one) |
 | `orion-api` | `JWT_EXPIRE` | `7d` |
 | `orion-api` | `ML_SERVICE_URL` | `https://orion-ml-service.onrender.com` (set after the ml-service exists) |
+| `orion-api` | `ML_SERVICE_TOKEN` | same long random value as on `orion-ml-service` (see below) |
 | `orion-api` | `CLIENT_URL` | the Vercel URL from step 2, e.g. `https://orion.vercel.app` |
 | `orion-api` | `LLM_API_KEY` | optional — leave empty for the templated Decision Studio fallback |
 | `orion-ml-service` | `MONGODB_URI` | same Atlas string as the backend |
 | `orion-ml-service` | `MONGODB_DB` | `orion` |
+| `orion-ml-service` | `ML_SERVICE_TOKEN` | same long random value as on `orion-api` — generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 
 Notes: the backend listens on Render's `PORT` (no code change needed)
-and `/api/health` is the health check. The ml-service has no auth on
-`/analyse` and `/predict` by design — it is an internal service; only
-the Node API (JWT-protected) should be public. Trained `.pkl` models
+and `/api/health` is the health check. The ml-service now requires the
+shared `ML_SERVICE_TOKEN` (sent as `X-Internal-Token`) on `/analyse`
+and `/predict` — set the SAME value on both Render services, or
+INSIGHT/FORECAST will return 401. `/health` stays open. Trained `.pkl` models
 are not in the repo: after the first seed, open the ml-service's Shell
 in Render and run `python train.py`, then restart the service, so
 FORECAST uses the trained models instead of the rule-based baseline.
@@ -440,7 +454,7 @@ All routes except register/login sit behind JWT auth:
 
 | Group | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/users` (admin/manager — approver picker) |
+| Auth | `POST /api/auth/register` (always creates `employee` — the role in the request body is ignored), `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/users` (admin/manager — approver picker), `PUT /api/auth/users/:id/role` (admin only) |
 | Dashboard | `GET /api/dashboard/summary` (counts, projects/tasks by status, at-risk projects, recent decisions, upcoming deadlines) |
 | Employees | `GET / POST /api/employees`, `GET / PUT / DELETE /api/employees/:id` |
 | Clients (NEXUS) | `GET / POST /api/clients` (filter `?q=` / `?status=`), `GET / PUT / DELETE /api/clients/:id` (portfolio included) |
@@ -501,6 +515,23 @@ show the structured recommendation citing a real number and a past
 decision; add 2 developers in the simulator and show the completion
 estimate improving. Close with: "And when this project ends, its
 outcome goes back into Memory."
+
+## Tests (P0 — first automated tests in the repo)
+
+```bash
+npm test                          # server tests (Vitest, in-memory MongoDB)
+cd ml-service
+pip install -r requirements-test.txt
+python -m pytest tests/ -v        # ml-service tests (pytest)
+```
+
+Server tests (`server/tests/p0.test.js`, 12 tests) cover the P0 fixes:
+self-registration always creates `employee`, admin-only role changes,
+last-admin protection, task PUT authorisation, decision reason
+immutability, project completion backfilling `actualOutcome`, and the
+generic 500 message. Python tests (`ml-service/tests/`, 10 tests)
+cover the ml-service token gate, baseline determinism and risk bands,
+the temporal train/test split, and F1/PR-AUC reporting.
 
 ## License
 

@@ -6,6 +6,7 @@ const Prediction = require('../models/Prediction');
 const Milestone = require('../models/Milestone');
 const { protect, authorize } = require('../middleware/auth');
 const { parsePagination, paginationMeta } = require('../utils/pagination');
+const { backfillActualOutcome } = require('../utils/outcomes');
 
 const router = express.Router();
 
@@ -33,7 +34,7 @@ router.get('/', async (req, res) => {
     ]);
     return res.json({ success: true, data: projects, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -47,7 +48,7 @@ router.get('/:id', async (req, res) => {
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
     return res.json({ success: true, data: project });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -66,7 +67,7 @@ router.get('/:id/timeline', async (req, res) => {
     ]);
     return res.json({ success: true, data: { project, tasks, decisions, predictions } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -77,22 +78,33 @@ router.post('/', authorize('admin', 'manager'), async (req, res) => {
     return res.status(201).json({ success: true, data: project });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
-// PUT /api/projects/:id
+// PUT /api/projects/:id — when a project is marked completed, stamp
+// actualEndDate (today, if none was given) and backfill the actual
+// outcome onto its saved predictions, so /predict/accuracy finally has
+// labelled outcomes (P0 fix — actualOutcome was never written).
 router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
   try {
-    const project = await Project.findByIdAndUpdate(req.params.id, req.body, {
+    const existing = await Project.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Project not found' });
+    const update = { ...req.body };
+    if (update.status === 'completed' && !update.actualEndDate && !existing.actualEndDate) {
+      update.actualEndDate = new Date();
+    }
+    const project = await Project.findByIdAndUpdate(req.params.id, update, {
       new: true,
       runValidators: true,
     });
-    if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    if (['completed', 'delayed'].includes(project.status)) {
+      await backfillActualOutcome(project);
+    }
     return res.json({ success: true, data: project });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -109,7 +121,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
     ]);
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 

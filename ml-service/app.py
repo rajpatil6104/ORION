@@ -47,7 +47,32 @@ MODELS_DIR = Path(__file__).parent / "models"
 MONGODB_URI = os.environ.get("MONGODB_URI", "mongodb://127.0.0.1:27017/orion")
 DB_NAME = os.environ.get("MONGODB_DB", "orion")
 
+# P0 fix — internal-service authentication. The Node backend sends the
+# shared token as X-Internal-Token (ML_SERVICE_TOKEN, same value in the
+# backend .env and in ml-service/.env). /health stays open (load
+# balancers / Render health checks need it); every /analyse/* and
+# /predict/* request without the right token gets 401. If no token is
+# configured at all, the service still answers but logs a warning —
+# that is local-dev-only behaviour, never production.
+ML_SERVICE_TOKEN = os.environ.get("ML_SERVICE_TOKEN", "")
+if not ML_SERVICE_TOKEN:
+    print("WARNING: ML_SERVICE_TOKEN is not set — /analyse and /predict "
+          "are unauthenticated. Set the same token in the backend .env "
+          "and ml-service/.env (see .env.example).")
+
 app = FastAPI(title="ORION ml-service — INSIGHT + FORECAST")
+
+
+@app.middleware("http")
+async def _require_internal_token(request, call_next):
+    if request.url.path.startswith(("/analyse/", "/predict/")) and ML_SERVICE_TOKEN:
+        if request.headers.get("x-internal-token") != ML_SERVICE_TOKEN:
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                status_code=401,
+                content={"success": False, "detail": "Missing or invalid internal token"},
+            )
+    return await call_next(request)
 
 _client = None
 
@@ -482,8 +507,12 @@ def _predict(data, project_id, today, overrides=None):
             })
             # Keep the plain-word baseline factors, and add the model's
             # strongest signals so the prediction stays explainable.
-            importances = (metrics.get("featureImportances") or {})
-            top_signals = sorted(importances.items(), key=lambda kv: -kv[1])[:3]
+            # (P0 fix: these are signal strengths — importances for tree
+            # models, |coefficients| for logistic regression — never
+            # presented as "feature importances".)
+            signals = (metrics.get("featureSignalStrengths")
+                       or metrics.get("featureImportances") or {})
+            top_signals = sorted(signals.items(), key=lambda kv: -kv[1])[:3]
             if top_signals:
                 result["topFactors"] = list(baseline["topFactors"]) + [
                     f"Model's strongest signals: {', '.join(name for name, _ in top_signals)} "
@@ -516,12 +545,17 @@ def predict_models():
         "trained": models.get("classifier") is not None,
         "bestModel": metrics.get("bestModel"),
         "bestAccuracy": metrics.get("bestAccuracy"),
+        "bestF1": metrics.get("bestF1"),
+        "bestPRAuc": metrics.get("bestPRAuc"),
+        "split": metrics.get("split"),
         "models": metrics.get("models", {}),
         "confusionMatrix": metrics.get("confusionMatrix"),
         "daysRegressorMAE": metrics.get("daysRegressorMAE"),
-        "featureImportances": metrics.get("featureImportances", {}),
+        "featureSignalStrengths": metrics.get(
+            "featureSignalStrengths", metrics.get("featureImportances", {})),
+        "featureSignalType": metrics.get("featureSignalType"),
         "trainedAt": metrics.get("trainedAt"),
-        "note": None if models.get("classifier") is not None else
+        "note": metrics.get("note") if models.get("classifier") is not None else
                 "No trained model found — run `python train.py` in ml-service. "
                 "Predictions currently use the rule-based baseline.",
     }}
@@ -549,6 +583,9 @@ def predict_accuracy():
         "training": {
             "bestModel": metrics.get("bestModel"),
             "bestAccuracy": metrics.get("bestAccuracy"),
+            "bestF1": metrics.get("bestF1"),
+            "bestPRAuc": metrics.get("bestPRAuc"),
+            "split": metrics.get("split"),
             "models": metrics.get("models", {}),
             "confusionMatrix": metrics.get("confusionMatrix"),
             "daysRegressorMAE": metrics.get("daysRegressorMAE"),

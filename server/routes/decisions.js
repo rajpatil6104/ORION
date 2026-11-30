@@ -32,7 +32,7 @@ router.get('/', async (req, res) => {
     const decisions = await populateDecision(Decision.find(buildFilter(req))).sort({ date: -1 });
     return res.json({ success: true, data: decisions });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -51,7 +51,7 @@ router.get('/search', async (req, res) => {
     const decisions = await populateDecision(Decision.find(filter)).sort({ date: -1 });
     return res.json({ success: true, data: decisions });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -130,7 +130,7 @@ router.get('/similar/:projectId', async (req, res) => {
       .slice(0, 5);
     return res.json({ success: true, data: scored });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -150,7 +150,7 @@ router.get('/closure/:projectId', async (req, res) => {
       data: { project, pendingDecisions: pending, pendingCount: pending.length, decidedCount: decided },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -161,7 +161,7 @@ router.get('/:id', async (req, res) => {
     if (!decision) return res.status(404).json({ success: false, message: 'Decision not found' });
     return res.json({ success: true, data: decision });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -176,7 +176,7 @@ router.post('/', authorize('admin', 'manager'), async (req, res) => {
     return res.status(201).json({ success: true, data: populated });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -195,7 +195,7 @@ router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
     return res.json({ success: true, data: decision });
   } catch (err) {
     const status = err.name === 'ValidationError' ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -206,7 +206,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
     if (!decision) return res.status(404).json({ success: false, message: 'Decision not found' });
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 

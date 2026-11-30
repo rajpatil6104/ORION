@@ -10,11 +10,23 @@
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000';
 
+// Shared internal token (P0 fix — the Python service used to accept
+// unauthenticated requests from anyone who could reach it). Set the SAME
+// value as ML_SERVICE_TOKEN in the backend .env and in ml-service/.env
+// (see .env.example). When it is set, every call carries it as
+// X-Internal-Token; when it is not set, calls go without it and the
+// Python service logs a warning — local dev only, never production.
+function mlHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.ML_SERVICE_TOKEN) headers['X-Internal-Token'] = process.env.ML_SERVICE_TOKEN;
+  return headers;
+}
+
 async function analyse(path) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(`${ML_SERVICE_URL}${path}`, { signal: controller.signal });
+    const res = await fetch(`${ML_SERVICE_URL}${path}`, { signal: controller.signal, headers: mlHeaders() });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(
@@ -49,7 +61,7 @@ async function predict(path, body = {}) {
   try {
     const res = await fetch(`${ML_SERVICE_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: mlHeaders(),
       body: JSON.stringify(body),
       signal: controller.signal,
     });

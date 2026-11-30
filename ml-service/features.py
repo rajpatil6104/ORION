@@ -204,6 +204,9 @@ def build_training_rows(data, today):
             "delayed": bool(_is_delayed(row, today)),
             "actualDays": int(actual_days) if actual_days is not None else None,
             "name": row.get("name"),
+            # Kept for the temporal train/test split in train.py: models
+            # must be tested on LATER projects than they were trained on.
+            "startDate": start if pd.notna(start) else None,
         })
     return pd.DataFrame(rows)
 
@@ -212,6 +215,11 @@ def baseline_predict(features):
     """Transparent rule-based scorer (plan §7, step 1). Works on Day 1 and
     is the demo fallback if the ML model misbehaves. Returns the same
     shape as the ML prediction: success %, risk, days, delay days, factors.
+
+    This formula is formally adopted and documented in docs/risk-formula.md
+    — weights, thresholds and bands live there; change both together.
+    Limits: NOT a calibrated probability, weights not validated on real
+    data, no guaranteed warning lead time (see the doc).
     """
     risk = 0.0
     factors = []

@@ -8,7 +8,6 @@ export default function Register() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('employee');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -17,7 +16,7 @@ export default function Register() {
     setError('');
     setBusy(true);
     try {
-      await register(name, email, password, role);
+      await register(name, email, password);
       navigate('/');
     } catch (err) {
       setError(err.message);
@@ -71,19 +70,9 @@ export default function Register() {
                   minLength={6}
                 />
               </div>
-              <div className="mb-3">
-                <label className="form-label" htmlFor="reg-role">Role</label>
-                <select
-                  id="reg-role"
-                  className="form-select"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                >
-                  <option value="employee">Employee</option>
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
+              <p className="small text-muted mb-3">
+                New accounts are created as Employee. An admin can change your role later.
+              </p>
               <button className="btn btn-primary w-100" type="submit" disabled={busy}>
                 {busy ? 'Creating account…' : 'Register'}
               </button>

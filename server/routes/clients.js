@@ -65,7 +65,7 @@ router.get('/', async (req, res) => {
     const data = clients.map((c) => ({ ...c.toObject(), ...portfolio[String(c._id)] }));
     return res.json({ success: true, data, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -97,7 +97,7 @@ router.get('/:id', async (req, res) => {
     };
     return res.json({ success: true, data: { ...client.toObject(), ...portfolio, projects: portfolioProjects } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
@@ -108,7 +108,7 @@ router.post('/', authorize('admin', 'manager'), async (req, res) => {
     return res.status(201).json({ success: true, data: client });
   } catch (err) {
     const status = err.name === 'ValidationError' || err.code === 11000 ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -123,7 +123,7 @@ router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
     return res.json({ success: true, data: client });
   } catch (err) {
     const status = err.name === 'ValidationError' || err.code === 11000 ? 400 : 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({ success: false, message: status === 500 ? 'Server error — please try again later.' : err.message });
   }
 });
 
@@ -143,7 +143,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
 });
 
