@@ -447,3 +447,25 @@ outcome goes back into Memory."
 ## License
 
 MIT — final-year project.
+
+## Supabase rebuild (branch `supabase-rebuild`) — Phase A done
+
+Raj chose to rebuild ORION on Supabase as PDFs 02–05 specify. The rebuild
+lives on branch `supabase-rebuild` and is **not merged to `main`** until it
+reaches parity with this MongoDB version. `main` stays the deployable
+version.
+
+Phase A (Foundation, FND-02) is complete on that branch:
+
+- `supabase/migrations/` — versioned migrations for all 27 tables
+  (PDF 02 §6), with RLS on every table (PDF 05 §10.2).
+- `supabase/seed.sql` — 2 organizations, 8 demo users, 62 projects,
+  67 tasks, 24 decisions (mirrors the MongoDB seed).
+- `supabase/tests/01_rls_tenant_isolation.sql` — mandatory two-org RLS
+  security tests (PDF 05 §10.3).
+- `docs/adr/ADR-01-supabase-stack.md` — the stack decision and the
+  open decisions (DEC-01…DEC-08).
+- `docs/traceability-phase-a.md` — table-by-table traceability.
+
+Runbook: `supabase/README.md`. Next step: Phase B (NEXUS) — frontend
+init (FND-01), Auth guards (FND-03), then NEXUS CRUD on the new tables.
