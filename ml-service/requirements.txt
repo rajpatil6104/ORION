@@ -1,8 +1,14 @@
+# ORION ml-service — runtime dependencies (Render web service).
+# Deliberately LIGHT: this is what Render installs and runs on the free
+# plan. xgboost is NOT here — its 2.1.3 wheel pulls a ~336 MB NVIDIA
+# dependency, and on Render's 512 MB free plan the service crash-looped
+# with 502s on /health (plus "Exited with status 139" segfaults).
+# train.py handles a missing xgboost gracefully (skips it, 3-model
+# comparison); to train WITH xgboost locally, use requirements-train.txt.
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 pymongo==4.10.1
 pandas==2.2.3
 scikit-learn==1.5.2
-xgboost==2.1.3
 joblib==1.4.2
 python-dotenv==1.0.1

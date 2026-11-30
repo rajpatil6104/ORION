@@ -135,7 +135,49 @@ def test_temporal_split_uses_the_latest_projects_as_test():
     assert len(y_test) == 2
 
 
-# --- 4. F1 / PR-AUC ----------------------------------------------------------
+# --- 5. Render 502 fix: service must run without xgboost -------------------
+# (requirements.txt no longer installs it; train.py skips it. If app.py
+# ever imported xgboost at module level, the Render service would fail
+# to start on the light install — this test guards that.)
+
+def test_app_imports_without_xgboost():
+    import sys
+    assert "xgboost" not in sys.modules
+    assert ml_app.XGBOOST_AVAILABLE is False  # this VM's venv has no xgboost
+
+
+def test_health_reports_xgboost_flag():
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json()["data"]["xgboostAvailable"] is False
+
+
+class _FakeCollection:
+    """Minimal stand-in for a pymongo collection: records the projection
+    it was asked for and returns canned documents."""
+    def __init__(self, docs):
+        self.docs = docs
+        self.seen_projection = "not-called"
+
+    def find(self, *args, **kwargs):
+        self.seen_projection = args[1] if len(args) > 1 else kwargs.get("projection")
+        return list(self.docs)
+
+
+def test_load_frame_uses_a_projection_and_fills_missing_columns():
+    from app import LOAD_PROJECTIONS, load_frame
+    # Document deliberately lacks managerId and scopeChanges.
+    coll = _FakeCollection([{"_id": "p1", "name": "Demo", "status": "active"}])
+    frame = load_frame({"projects": coll}, "projects")
+    assert coll.seen_projection == LOAD_PROJECTIONS["projects"]
+    assert "managerId" in frame.columns and "scopeChanges" in frame.columns
+    assert frame.iloc[0]["name"] == "Demo"
+
+
+def test_load_frame_projection_covers_every_collection():
+    from app import LOAD_PROJECTIONS
+    for name in ("projects", "tasks", "employees", "decisions", "users", "predictions"):
+        assert name in LOAD_PROJECTIONS and LOAD_PROJECTIONS[name]
 
 def test_model_scores_reports_f1_and_pr_auc():
     from sklearn.linear_model import LogisticRegression

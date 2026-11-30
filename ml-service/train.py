@@ -7,6 +7,11 @@ classifier + the days regressor under ml-service/models/.
   cd ml-service
   python train.py            # uses MONGODB_URI from .env, else localhost
 
+  # Install training deps first: pip install -r requirements-train.txt
+  # (requirements.txt, the runtime set, does NOT include xgboost —
+  # it is too heavy for Render's free plan, see requirements.txt.
+  # Without xgboost the XGBoost comparison is skipped, 3 models.)
+
 Models (plan section 7, step 2): Logistic Regression, Decision Tree,
 Random Forest (main classifier), XGBoost (comparison, skipped with a clear
 note if xgboost is not installed), Random Forest Regressor for days.
@@ -107,7 +112,7 @@ def main():
     except ImportError:
         has_xgb = False
         print("NOTE: xgboost is not installed — XGBoost comparison is skipped. "
-              "pip install xgboost to include it.")
+              "pip install -r requirements-train.txt to include it.")
 
     data = load_data()
     today = pd.Timestamp(datetime.now(timezone.utc).date())

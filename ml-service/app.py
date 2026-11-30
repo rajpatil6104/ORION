@@ -24,6 +24,7 @@ Run (from the repo root):
   uvicorn app:app --host 127.0.0.1 --port 8000
 """
 
+import importlib.util
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,6 +61,15 @@ if not ML_SERVICE_TOKEN:
           "are unauthenticated. Set the same token in the backend .env "
           "and ml-service/.env (see .env.example).")
 
+# Render 502 fix (2026-11-30): xgboost is NOT a runtime dependency any
+# more (see requirements.txt) — the service must start and serve without
+# it. find_spec only checks for the package, it does not import it, so
+# this line can never pull in the ~336 MB NVIDIA deps. The flag is
+# reported in /health so a Render log / health check shows at a glance
+# whether the heavy package is present.
+XGBOOST_AVAILABLE = importlib.util.find_spec("xgboost") is not None
+print(f"ml-service starting (xgboost available: {XGBOOST_AVAILABLE})")
+
 app = FastAPI(title="ORION ml-service — INSIGHT + FORECAST")
 
 
@@ -86,11 +96,26 @@ def get_db():
 
 
 def load_frame(db, name):
-    """Read a whole collection into a Pandas DataFrame (dates parsed)."""
-    rows = list(db[name].find())
+    """Read a collection into a Pandas DataFrame (dates parsed).
+
+    Only the columns INSIGHT/FORECAST actually use are fetched
+    (Render 502 fix, 2026-11-30): loading whole documents wastes
+    memory on the 512 MB Render free plan, and the collections will
+    only grow. The projection lists below were checked against every
+    field app.py and features.py read — a missing column would surface
+    immediately as a KeyError in the tests / smoke test, not silently.
+    """
+    rows = list(db[name].find({}, LOAD_PROJECTIONS.get(name)))
     frame = pd.DataFrame(rows)
     if frame.empty:
         return frame
+    # A document may simply not have a projected field (e.g. a project
+    # with no managerId yet) — MongoDB then omits the column entirely,
+    # and code like projects["managerId"] would KeyError. Fill any
+    # missing projected column with NA so the column always exists.
+    for col in (LOAD_PROJECTIONS.get(name) or {}):
+        if col not in frame.columns:
+            frame[col] = pd.NA
     for col in ("startDate", "plannedEndDate", "actualEndDate", "dueDate",
                 "completedAt", "date", "createdAt", "updatedAt"):
         if col in frame.columns:
@@ -98,6 +123,23 @@ def load_frame(db, name):
     if "_id" in frame.columns:
         frame["_id"] = frame["_id"].astype(str)
     return frame
+
+
+# Columns each endpoint actually reads, per collection. Keep in sync
+# with app.py / features.py field usage (see load_frame).
+LOAD_PROJECTIONS = {
+    "projects": {"name": 1, "status": 1, "progress": 1, "delayReason": 1,
+                 "scopeChanges": 1, "priority": 1, "startDate": 1,
+                 "plannedEndDate": 1, "actualEndDate": 1, "managerId": 1,
+                 "team": 1},
+    "tasks": {"projectId": 1, "assignedTo": 1, "status": 1,
+              "estimatedHours": 1, "actualHours": 1},
+    "employees": {"name": 1, "team": 1, "title": 1},
+    "decisions": {"projectId": 1, "outcome": 1, "date": 1},
+    "users": {"name": 1},
+    "predictions": {"projectId": 1, "successProbability": 1,
+                    "actualOutcome": 1},
+}
 
 
 def load_all():
@@ -155,7 +197,8 @@ def pct(part, whole):
 
 @app.get("/health")
 def health():
-    return {"success": True, "data": {"status": "ok", "service": "orion-ml-service", "phase": 6}}
+    return {"success": True, "data": {"status": "ok", "service": "orion-ml-service", "phase": 6,
+                                       "xgboostAvailable": XGBOOST_AVAILABLE}}
 
 
 @app.get("/analyse/delay-causes")

@@ -242,7 +242,8 @@ orion/
 │   ├── features.py         # feature extraction + rule-based baseline (Phase 5)
 │   ├── train.py            # model training — run to create models/ (Phase 5)
 │   ├── models/             # metrics.json (committed); *.pkl models (regenerated, not committed)
-│   ├── requirements.txt    # fastapi, uvicorn, pymongo, pandas, scikit-learn, xgboost, joblib
+│   ├── requirements.txt    # fastapi, uvicorn, pymongo, pandas, scikit-learn, joblib — LIGHT runtime set (no xgboost)
+│   ├── requirements-train.txt  # runtime set + xgboost, for train.py only
 │   └── .env.example        # copy to .env — same MONGODB_URI as the backend
 ├── client/                 # Phase 2 — React frontend (Vite)
 │   ├── package.json        # npm install inside client/
@@ -342,6 +343,7 @@ The rule-based baseline works without this. To enable the ML predictions:
 
 ```bash
 cd ml-service
+pip install -r requirements-train.txt   # runtime set + xgboost (4-model comparison)
 python train.py    # trains Logistic Regression, Decision Tree, Random Forest, XGBoost
                    # on the seeded history; prints each model's accuracy and the best one
 ```
@@ -439,7 +441,12 @@ are not in the repo: after the first seed, open the ml-service's Shell
 in Render and run `python train.py`, then restart the service, so
 FORECAST uses the trained models instead of the rule-based baseline.
 Render's free tier sleeps after inactivity — the first request after a
-pause takes ~30–60 s to wake up.
+pause takes ~30–60 s to wake up. The ml-service runs WITHOUT xgboost on
+Render (requirements.txt is deliberately light — xgboost's NVIDIA deps
+crash-looped the 512 MB free service with 502s; see
+docs/render-ml-service.md). To train with all 4 models, run
+`pip install -r requirements-train.txt && python train.py` in the
+ml-service Render Shell, then restart the service.
 
 ### 2. Frontend — Vercel
 
