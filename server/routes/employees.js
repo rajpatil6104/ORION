@@ -2,6 +2,7 @@ const express = require('express');
 const Employee = require('../models/Employee');
 const Task = require('../models/Task');
 const { protect, authorize } = require('../middleware/auth');
+const { parsePagination, paginationMeta } = require('../utils/pagination');
 
 const router = express.Router();
 
@@ -9,10 +10,17 @@ const router = express.Router();
 router.use(protect);
 
 // GET /api/employees — list all, optionally filtered by ?team=
+// (legacy string label) or ?teamId=, with ?limit= & ?skip= pagination.
 router.get('/', async (req, res) => {
   try {
-    const filter = req.query.team ? { team: req.query.team } : {};
-    const employees = await Employee.find(filter).sort({ name: 1 });
+    const filter = {};
+    if (req.query.team) filter.team = req.query.team;
+    if (req.query.teamId) filter.teamId = req.query.teamId;
+    const { limit, skip } = parsePagination(req);
+    const [total, employees] = await Promise.all([
+      Employee.countDocuments(filter),
+      Employee.find(filter).populate('teamId', 'name').sort({ name: 1 }).skip(skip).limit(limit),
+    ]);
     // Attach a simple workload count (open tasks per person) for the Employees page.
     const counts = await Task.aggregate([
       { $match: { status: { $ne: 'done' } } },
@@ -23,7 +31,7 @@ router.get('/', async (req, res) => {
       ...e.toObject(),
       openTasks: openByEmployee[String(e._id)] || 0,
     }));
-    return res.json({ success: true, data });
+    return res.json({ success: true, data, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -32,7 +40,7 @@ router.get('/', async (req, res) => {
 // GET /api/employees/:id
 router.get('/:id', async (req, res) => {
   try {
-    const employee = await Employee.findById(req.params.id);
+    const employee = await Employee.findById(req.params.id).populate('teamId', 'name');
     if (!employee) return res.status(404).json({ success: false, message: 'Employee not found' });
     return res.json({ success: true, data: employee });
   } catch (err) {

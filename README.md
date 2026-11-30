@@ -12,7 +12,58 @@ analyses why things happen, predicts outcomes, and recommends actions.
 **Golden rule:** never add a feature that cannot be demonstrated with real
 data.
 
-## What is built so far — all 6 phases complete ✅
+## What is built so far — all 6 phases complete ✅, plus NEXUS
+
+- **NEXUS — Clients, Milestones and Teams (MongoDB build):** the
+  operational core from PDFs 01–03, cherry-picked onto the MongoDB
+  stack (the Supabase rebuild on branch `supabase-rebuild` is parked
+  and untouched).
+  - **Clients (`/clients`, `/clients/:id`)** — full CRUD with search
+    (`?q=`), status filter and pagination; portfolio view per client
+    (project count, active projects, total tasks) and a detail page
+    with stat cards, SLA notes and the linked projects with task
+    counts. Deleting a client with linked projects is refused.
+  - **Milestones** — full CRUD, `GET /api/milestones/project/:id`
+    plus a tracker summary (total / completed / in-progress /
+    planned / overdue / upcoming-due-in-14-days / % complete).
+    "Overdue" is derived from the target date, never stored. Project
+    detail has a **Milestones tab** (create/edit, mark complete,
+    tracker progress bar); **Milestones (`/milestones`)** is the
+    cross-project table + chronological timeline view.
+  - **Teams (`/teams`, `/teams/:id`)** — full CRUD, members add/remove
+    endpoints, detail page with member workload (open tasks per
+    person) and basic capacity: member count, available members,
+    open tasks and average open tasks per member — counts from live
+    data, no invented utilisation formula.
+  - **Links:** Project → `clientId` (optional; null = internal
+    initiative), Task → `milestoneId` (optional; set from the Tasks
+    page or the project detail task form) and Task → `dependsOn`
+    (NX-021 blockers, shown on the Tasks page). Employee keeps its
+    plain `team` string and gains `teamId` — the Team members array
+    is the source of truth and the API keeps `teamId` in sync.
+  - **Seed:** 5 demo clients (9 of the 12 detailed projects linked,
+    3 internal), 3 milestones per detailed project (36 total, one
+    deliberately overdue), all 67 tasks linked to a milestone, 4
+    teams grouping all 12 employees. The old counts are unchanged:
+    60 projects, 67 tasks, 24 decisions.
+  - **New API:** `GET/POST /api/clients`, `GET/PUT/DELETE
+    /api/clients/:id`, `GET/POST /api/milestones`,
+    `GET /api/milestones/project/:projectId` (+ `/tracker`),
+    `GET/PUT/DELETE /api/milestones/:id`, `GET/POST /api/teams`,
+    `GET/PUT/DELETE /api/teams/:id`,
+    `POST/DELETE /api/teams/:id/members[/:employeeId]`. All list
+    endpoints accept `?limit=` (default 100, max 100) and `?skip=`
+    and return a `pagination` object; `data` stays an array.
+  - Postman has a new "NEXUS (Clients, Milestones, Teams)" folder.
+  - **Deferred, with reasons:** Epics/Sprints (NX-006) — no sprint
+    model; milestones already group work, and a sprint cycle would
+    be a new module, not a trivial add. Full resource allocations
+    (NX-012/013) — only the basic open-task capacity above; % allocation
+    over a time period needs time entries, which do not exist yet.
+    Task-dependency UI picker — dependencies are in the API and shown
+    on the Tasks page; setting them from the UI is a follow-up.
+- **Phase 1 — Backend + Database:** see below (Express API, six Mongoose
+  collections, JWT auth, seed data, Postman collection).
 
 - **Phase 1 — Backend + Database:** see below (Express API, six Mongoose
   collections, JWT auth, seed data, Postman collection).
@@ -154,9 +205,11 @@ orion/
 │   ├── server.js           # entry point — Express app + /api/health
 │   ├── config/db.js        # MongoDB connection
 │   ├── middleware/auth.js  # protect (JWT) + authorize (roles)
-│   ├── models/             # User, Employee, Project, Task, Decision, Prediction
+│   ├── models/             # User, Employee, Project, Task, Decision, Prediction,
+│   │                       #   Client, Milestone, Team (NEXUS)
 │   ├── services/           # pythonService.js (Phase 4 — proxy to ml-service), llmService.js (Phase 6)
-│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4), forecast + studio (Phases 5–6)
+│   └── routes/             # auth, employees, projects, tasks, decisions, dashboard, insight (Phase 4), forecast + studio (Phases 5–6),
+│                           #   clients, milestones, teams (NEXUS)
 ├── ml-service/             # Phases 4–6 — Python service (FastAPI + Pandas + Scikit-Learn/XGBoost)
 │   ├── app.py              # /analyse/* (Phase 4), /predict/* (Phase 5)
 │   ├── runtime.txt         # Python 3.12 (Render)
@@ -178,7 +231,8 @@ orion/
 │       ├── components/     # Navbar, ProtectedRoute, DecisionForm (Phase 3)
 │       └── pages/          # Login, Register, Dashboard, Projects,
 │                           #   ProjectDetail, Tasks, Employees, Continuum (Phase 3),
-│                           #   Insight (Phase 4), Forecast + DecisionStudio (Phases 5–6)
+│                           #   Insight (Phase 4), Forecast + DecisionStudio (Phases 5–6),
+│                           #   Clients, ClientDetail, Teams, TeamDetail, Milestones (NEXUS)
 └── seed/
     └── seed.js             # demo data generator (npm run seed)
 ```
@@ -203,8 +257,9 @@ cp .env.example .env
 # then edit .env and set MONGODB_URI and JWT_SECRET
 ```
 
-**4. Seed the demo data** (creates 60 projects, 12 employees, 6 users —
-see the warning in `seed/seed.js`, it clears these collections first):
+**4. Seed the demo data** (creates 60 projects, 12 employees, 6 users,
+5 clients, 36 milestones, 4 teams — see the warning in `seed/seed.js`,
+it clears these collections first):
 
 ```bash
 npm run seed
@@ -388,8 +443,11 @@ All routes except register/login sit behind JWT auth:
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/users` (admin/manager — approver picker) |
 | Dashboard | `GET /api/dashboard/summary` (counts, projects/tasks by status, at-risk projects, recent decisions, upcoming deadlines) |
 | Employees | `GET / POST /api/employees`, `GET / PUT / DELETE /api/employees/:id` |
+| Clients (NEXUS) | `GET / POST /api/clients` (filter `?q=` / `?status=`), `GET / PUT / DELETE /api/clients/:id` (portfolio included) |
+| Milestones (NEXUS) | `GET / POST /api/milestones` (filter `?projectId=` / `?status=`), `GET /api/milestones/project/:projectId` (+ `/tracker`), `GET / PUT / DELETE /api/milestones/:id` |
+| Teams (NEXUS) | `GET / POST /api/teams`, `GET / PUT / DELETE /api/teams/:id`, `POST / DELETE /api/teams/:id/members[/:employeeId]` |
 | Projects | `GET / POST /api/projects`, `GET / PUT / DELETE /api/projects/:id`, `GET /api/projects/:id/timeline` |
-| Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=`), `GET / PUT / DELETE /api/tasks/:id` |
+| Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=` / `?milestoneId=`), `GET / PUT / DELETE /api/tasks/:id` |
 | Decisions | `GET / POST /api/decisions` (filter `?projectId=` / `?category=` / `?outcome=`), `GET / PUT / DELETE /api/decisions/:id`, `GET /api/decisions/search?q=` (keyword search), `GET /api/decisions/similar/:projectId` (similar past cases), `GET /api/decisions/closure/:projectId` (outcomes still pending on a project) |
 | INSIGHT | `GET /api/insight/delay-causes`, `GET /api/insight/performance`, `GET /api/insight/resources`, `GET /api/insight/project/:id` — all computed by the Python/Pandas service (ml-service) and proxied by Node; each returns a generated `insight` sentence |
 | FORECAST | `POST /api/forecast/predict/:projectId` (runs the prediction and saves it), `GET /api/forecast/history/:projectId` (saved predictions, newest first), `GET /api/forecast/accuracy` (training metrics + live predicted-vs-actual), `GET /api/forecast/models` (which models are trained) |
@@ -447,3 +505,25 @@ outcome goes back into Memory."
 ## License
 
 MIT — final-year project.
+
+## Supabase rebuild (branch `supabase-rebuild`) — Phase A done
+
+Raj chose to rebuild ORION on Supabase as PDFs 02–05 specify. The rebuild
+lives on branch `supabase-rebuild` and is **not merged to `main`** until it
+reaches parity with this MongoDB version. `main` stays the deployable
+version.
+
+Phase A (Foundation, FND-02) is complete on that branch:
+
+- `supabase/migrations/` — versioned migrations for all 27 tables
+  (PDF 02 §6), with RLS on every table (PDF 05 §10.2).
+- `supabase/seed.sql` — 2 organizations, 8 demo users, 62 projects,
+  67 tasks, 24 decisions (mirrors the MongoDB seed).
+- `supabase/tests/01_rls_tenant_isolation.sql` — mandatory two-org RLS
+  security tests (PDF 05 §10.3).
+- `docs/adr/ADR-01-supabase-stack.md` — the stack decision and the
+  open decisions (DEC-01…DEC-08).
+- `docs/traceability-phase-a.md` — table-by-table traceability.
+
+Runbook: `supabase/README.md`. Next step: Phase B (NEXUS) — frontend
+init (FND-01), Auth guards (FND-03), then NEXUS CRUD on the new tables.

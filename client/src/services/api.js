@@ -54,6 +54,41 @@ export const api = {
   updateEmployee: (id, payload) => request(`/employees/${id}`, { method: 'PUT', body: payload }),
   deleteEmployee: (id) => request(`/employees/${id}`, { method: 'DELETE' }),
 
+  // NEXUS — Clients (portfolio numbers included in list and detail).
+  listClients: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/clients${q ? `?${q}` : ''}`);
+  },
+  getClient: (id) => request(`/clients/${id}`),
+  createClient: (payload) => request('/clients', { method: 'POST', body: payload }),
+  updateClient: (id, payload) => request(`/clients/${id}`, { method: 'PUT', body: payload }),
+  deleteClient: (id) => request(`/clients/${id}`, { method: 'DELETE' }),
+
+  // NEXUS — Milestones (tracker summary rides on the by-project call).
+  listMilestones: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/milestones${q ? `?${q}` : ''}`);
+  },
+  getProjectMilestones: (projectId) => request(`/milestones/project/${projectId}`),
+  getMilestoneTracker: (projectId) => request(`/milestones/project/${projectId}/tracker`),
+  createMilestone: (payload) => request('/milestones', { method: 'POST', body: payload }),
+  updateMilestone: (id, payload) => request(`/milestones/${id}`, { method: 'PUT', body: payload }),
+  deleteMilestone: (id) => request(`/milestones/${id}`, { method: 'DELETE' }),
+
+  // NEXUS — Teams (members carry open-task workload; detail adds capacity).
+  listTeams: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/teams${q ? `?${q}` : ''}`);
+  },
+  getTeam: (id) => request(`/teams/${id}`),
+  createTeam: (payload) => request('/teams', { method: 'POST', body: payload }),
+  updateTeam: (id, payload) => request(`/teams/${id}`, { method: 'PUT', body: payload }),
+  deleteTeam: (id) => request(`/teams/${id}`, { method: 'DELETE' }),
+  addTeamMember: (teamId, employeeId) =>
+    request(`/teams/${teamId}/members`, { method: 'POST', body: { employeeId } }),
+  removeTeamMember: (teamId, employeeId) =>
+    request(`/teams/${teamId}/members/${employeeId}`, { method: 'DELETE' }),
+
   // Users — approver picker for the decision form (Phase 3).
   listUsers: () => request('/auth/users'),
 

@@ -3,7 +3,9 @@ const Project = require('../models/Project');
 const Task = require('../models/Task');
 const Decision = require('../models/Decision');
 const Prediction = require('../models/Prediction');
+const Milestone = require('../models/Milestone');
 const { protect, authorize } = require('../middleware/auth');
+const { parsePagination, paginationMeta } = require('../utils/pagination');
 
 const router = express.Router();
 
@@ -11,16 +13,25 @@ const router = express.Router();
 router.use(protect);
 
 // GET /api/projects — list, optionally filtered by ?status= / ?managerId=
+// / ?clientId=, with ?limit= & ?skip= pagination.
 router.get('/', async (req, res) => {
   try {
     const filter = {};
     if (req.query.status) filter.status = req.query.status;
     if (req.query.managerId) filter.managerId = req.query.managerId;
-    const projects = await Project.find(filter)
-      .populate('managerId', 'name email')
-      .populate('team', 'name title team')
-      .sort({ createdAt: -1 });
-    return res.json({ success: true, data: projects });
+    if (req.query.clientId) filter.clientId = req.query.clientId;
+    const { limit, skip } = parsePagination(req);
+    const [total, projects] = await Promise.all([
+      Project.countDocuments(filter),
+      Project.find(filter)
+        .populate('managerId', 'name email')
+        .populate('clientId', 'name industry status')
+        .populate('team', 'name title team')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+    ]);
+    return res.json({ success: true, data: projects, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -31,6 +42,7 @@ router.get('/:id', async (req, res) => {
   try {
     const project = await Project.findById(req.params.id)
       .populate('managerId', 'name email')
+      .populate('clientId', 'name industry status')
       .populate('team', 'name title team');
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
     return res.json({ success: true, data: project });
@@ -45,7 +57,10 @@ router.get('/:id/timeline', async (req, res) => {
     const project = await Project.findById(req.params.id);
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
     const [tasks, decisions, predictions] = await Promise.all([
-      Task.find({ projectId: project._id }).populate('assignedTo', 'name title').sort({ dueDate: 1 }),
+      Task.find({ projectId: project._id })
+        .populate('assignedTo', 'name title')
+        .populate('milestoneId', 'title targetDate status')
+        .sort({ dueDate: 1 }),
       Decision.find({ projectId: project._id }).populate('decidedBy', 'name').populate('approvedBy', 'name').sort({ date: -1 }),
       Prediction.find({ projectId: project._id }).sort({ date: -1 }),
     ]);
@@ -81,7 +96,7 @@ router.put('/:id', authorize('admin', 'manager'), async (req, res) => {
   }
 });
 
-// DELETE /api/projects/:id — removes the project and its tasks/decisions/predictions.
+// DELETE /api/projects/:id — removes the project and its tasks/decisions/predictions/milestones.
 router.delete('/:id', authorize('admin'), async (req, res) => {
   try {
     const project = await Project.findByIdAndDelete(req.params.id);
@@ -90,6 +105,7 @@ router.delete('/:id', authorize('admin'), async (req, res) => {
       Task.deleteMany({ projectId: project._id }),
       Decision.deleteMany({ projectId: project._id }),
       Prediction.deleteMany({ projectId: project._id }),
+      Milestone.deleteMany({ projectId: project._id }),
     ]);
     return res.json({ success: true, data: { id: req.params.id } });
   } catch (err) {

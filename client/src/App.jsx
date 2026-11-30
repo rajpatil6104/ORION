@@ -13,6 +13,11 @@ import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Tasks from './pages/Tasks';
 import Employees from './pages/Employees';
+import Clients from './pages/Clients';
+import ClientDetail from './pages/ClientDetail';
+import Teams from './pages/Teams';
+import TeamDetail from './pages/TeamDetail';
+import Milestones from './pages/Milestones';
 
 export default function App() {
   return (
@@ -31,6 +36,11 @@ export default function App() {
             <Route path="/studio" element={<ProtectedRoute><DecisionStudio /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/clients" element={<ProtectedRoute><Clients /></ProtectedRoute>} />
+            <Route path="/clients/:id" element={<ProtectedRoute><ClientDetail /></ProtectedRoute>} />
+            <Route path="/teams" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
+            <Route path="/teams/:id" element={<ProtectedRoute><TeamDetail /></ProtectedRoute>} />
+            <Route path="/milestones" element={<ProtectedRoute><Milestones /></ProtectedRoute>} />
             <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
             <Route path="/employees" element={<ProtectedRoute><Employees /></ProtectedRoute>} />
             <Route path="*" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

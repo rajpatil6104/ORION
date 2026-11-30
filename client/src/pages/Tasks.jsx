@@ -15,6 +15,7 @@ export default function Tasks() {
   const { user } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [milestones, setMilestones] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [mineOnly, setMineOnly] = useState(false);
@@ -29,10 +30,12 @@ export default function Tasks() {
         ...(projectFilter ? { projectId: projectFilter } : {}),
       }),
       api.listProjects(),
+      api.listMilestones({ ...(projectFilter ? { projectId: projectFilter } : {}) }),
     ])
-      .then(([t, p]) => {
+      .then(([t, p, m]) => {
         setTasks(t);
         setProjects(p);
+        setMilestones(m);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -43,6 +46,15 @@ export default function Tasks() {
   async function handleStatus(task, nextStatus) {
     try {
       await api.updateTask(task._id, { status: nextStatus });
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleMilestone(task, milestoneId) {
+    try {
+      await api.updateTask(task._id, { milestoneId: milestoneId || null });
       load();
     } catch (err) {
       setError(err.message);
@@ -102,13 +114,35 @@ export default function Tasks() {
       ) : (
         <div className="table-responsive">
           <table className="table align-middle">
-            <thead><tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Due</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Task</th><th>Project</th><th>Assigned to</th><th>Milestone</th><th>Due</th><th>Status</th><th /></tr></thead>
             <tbody>
               {visible.map((t) => (
                 <tr key={t._id}>
-                  <td>{t.title}</td>
+                  <td>
+                    {t.title}
+                    {(t.dependsOn || []).length > 0 && (
+                      <span className="text-muted small d-block">
+                        Blocked by: {(t.dependsOn || []).map((d) => d.title).join(', ')}
+                      </span>
+                    )}
+                  </td>
                   <td>{t.projectId?.name || '—'}</td>
                   <td>{t.assignedTo?.name || 'Unassigned'}</td>
+                  <td>
+                    <select
+                      className="form-select form-select-sm"
+                      value={t.milestoneId?._id || t.milestoneId || ''}
+                      onChange={(e) => handleMilestone(t, e.target.value)}
+                      aria-label={`Milestone for ${t.title}`}
+                    >
+                      <option value="">No milestone</option>
+                      {milestones
+                        .filter((m) => String(m.projectId?._id || m.projectId) === String(t.projectId?._id || t.projectId))
+                        .map((m) => (
+                          <option key={m._id} value={m._id}>{m.title}</option>
+                        ))}
+                    </select>
+                  </td>
                   <td>{formatDate(t.dueDate)}</td>
                   <td><span className="badge bg-secondary">{t.status}</span></td>
                   <td className="text-end">

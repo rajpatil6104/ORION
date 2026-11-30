@@ -12,6 +12,9 @@ const dashboardRoutes = require('./routes/dashboard');
 const insightRoutes = require('./routes/insight');
 const forecastRoutes = require('./routes/forecast');
 const studioRoutes = require('./routes/studio');
+const clientRoutes = require('./routes/clients');
+const milestoneRoutes = require('./routes/milestones');
+const teamRoutes = require('./routes/teams');
 
 const app = express();
 
@@ -27,13 +30,16 @@ app.use(express.json());
 
 // Health route — prove the server is up (DB status is reported separately).
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, data: { status: 'ok', service: 'orion-server', phase: 6 } });
+  res.json({ success: true, data: { status: 'ok', service: 'orion-server', phase: 6, nexus: true } });
 });
 
 app.use('/api/auth', authRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/clients', clientRoutes);
+app.use('/api/milestones', milestoneRoutes);
+app.use('/api/teams', teamRoutes);
 app.use('/api/decisions', decisionRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insight', insightRoutes);

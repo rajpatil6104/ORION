@@ -4,6 +4,9 @@ import { useAuth } from '../context/AuthContext';
 const NAV_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/projects', label: 'Projects' },
+  { to: '/clients', label: 'Clients' },
+  { to: '/teams', label: 'Teams' },
+  { to: '/milestones', label: 'Milestones' },
   { to: '/continuum', label: 'CONTINUUM' },
   { to: '/insight', label: 'INSIGHT' },
   { to: '/forecast', label: 'FORECAST' },

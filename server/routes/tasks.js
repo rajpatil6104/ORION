@@ -2,6 +2,7 @@ const express = require('express');
 const Task = require('../models/Task');
 const Project = require('../models/Project');
 const { protect, authorize } = require('../middleware/auth');
+const { parsePagination, paginationMeta } = require('../utils/pagination');
 
 const router = express.Router();
 
@@ -18,18 +19,28 @@ const refreshProjectProgress = async (projectId) => {
   return progress;
 };
 
-// GET /api/tasks — filter with ?projectId= and/or ?assignedTo=, ?status=
+// GET /api/tasks — filter with ?projectId= and/or ?assignedTo=, ?status=,
+// ?milestoneId=, with ?limit= & ?skip= pagination.
 router.get('/', async (req, res) => {
   try {
     const filter = {};
     if (req.query.projectId) filter.projectId = req.query.projectId;
     if (req.query.assignedTo) filter.assignedTo = req.query.assignedTo;
     if (req.query.status) filter.status = req.query.status;
-    const tasks = await Task.find(filter)
-      .populate('assignedTo', 'name title team')
-      .populate('projectId', 'name status')
-      .sort({ dueDate: 1 });
-    return res.json({ success: true, data: tasks });
+    if (req.query.milestoneId) filter.milestoneId = req.query.milestoneId;
+    const { limit, skip } = parsePagination(req);
+    const [total, tasks] = await Promise.all([
+      Task.countDocuments(filter),
+      Task.find(filter)
+        .populate('assignedTo', 'name title team')
+        .populate('projectId', 'name status')
+        .populate('milestoneId', 'title targetDate status')
+        .populate('dependsOn', 'title status')
+        .sort({ dueDate: 1 })
+        .skip(skip)
+        .limit(limit),
+    ]);
+    return res.json({ success: true, data: tasks, pagination: paginationMeta(total, { limit, skip }) });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -38,7 +49,10 @@ router.get('/', async (req, res) => {
 // GET /api/tasks/:id
 router.get('/:id', async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id).populate('assignedTo', 'name title team');
+    const task = await Task.findById(req.params.id)
+      .populate('assignedTo', 'name title team')
+      .populate('milestoneId', 'title targetDate status')
+      .populate('dependsOn', 'title status');
     if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
     return res.json({ success: true, data: task });
   } catch (err) {

@@ -16,6 +16,13 @@ const employeeSchema = new mongoose.Schema(
     skills: { type: [String], default: [] },
     // Team grouping is a plain field — no separate Teams collection (per the plan).
     team: { type: String, required: [true, 'Team is required'], trim: true },
+    // NEXUS (PDF 01 NX-009): link to a Team record. The plain `team`
+    // string is KEPT as the display/group label — INSIGHT groups by it
+    // and the Employees page groups by it — so changing it would break
+    // existing analytics. `teamId` is the record link; the Team's
+    // members array is the source of truth for membership, and the
+    // teams routes keep teamId in sync when members change.
+    teamId: { type: mongoose.Schema.Types.ObjectId, ref: 'Team', default: null },
     availabilityStatus: {
       type: String,
       enum: ['available', 'busy', 'on-leave'],

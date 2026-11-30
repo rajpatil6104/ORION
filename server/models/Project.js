@@ -5,6 +5,9 @@ const projectSchema = new mongoose.Schema(
     name: { type: String, required: [true, 'Project name is required'], trim: true },
     description: { type: String, default: '', trim: true },
     managerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Client this project is for (PDF 01 NX-004). Null = an explicitly
+    // internal initiative with no external client.
+    clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client', default: null },
     team: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Employee' }],
     status: {
       type: String,

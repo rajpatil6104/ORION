@@ -9,6 +9,14 @@
  *     and 2 decisions each, spread over the past ~10 months
  *   - 48 lightweight historical projects (projects only, no tasks) for
  *     ML training data in Phase 5 — 60 projects in total
+ * NEXUS seed data (added with the NEXUS build; counts above are unchanged):
+ *   - 5 demo clients linked to 9 of the 12 detailed projects (the other
+ *     3 are internal initiatives with no client)
+ *   - 3 milestones per detailed project (36 total) with a mix of
+ *     completed / in-progress / planned, plus one overdue milestone;
+ *     every detailed task is linked to one of its project's milestones
+ *   - 4 teams grouping all 12 employees (Employee.teamId links each
+ *     employee to their team; the plain `team` string is unchanged)
  *
  * DEMO DATA ONLY. Run:  npm run seed        (needs MONGODB_URI in .env)
  * It clears Users, Employees, Projects, Tasks, Decisions and Predictions
@@ -25,6 +33,9 @@ const Project = require('../server/models/Project');
 const Task = require('../server/models/Task');
 const Decision = require('../server/models/Decision');
 const Prediction = require('../server/models/Prediction');
+const Client = require('../server/models/Client');
+const Milestone = require('../server/models/Milestone');
+const Team = require('../server/models/Team');
 
 // --- Deterministic pseudo-random generator (same seed => same demo data) ---
 function mulberry32(a) {
@@ -107,6 +118,53 @@ const DETAILED_PROJECTS = [
   { name: 'Recruitment ATS', status: 'active', delayReason: 'resource', scopeChanges: 3, teamSize: 5, tasks: ['Job posting page', 'Resume parsing', 'Interview scheduling', 'Candidate pipeline board', 'Offer letter templates', 'Hiring analytics'], decisions: [{ title: 'Add resume parsing', reason: 'Recruiters spent hours screening manually', category: 'resource', outcome: 'pending' }, { title: 'Keep interview scheduling manual for now', reason: 'Calendar integration was not ready in time', category: 'timeline', outcome: 'pending' }] },
 ];
 
+// --- NEXUS seed data ---
+const CLIENTS = [
+  { name: 'Crescent Finance', industry: 'Finance', contactName: 'Neha Kapoor', contactEmail: 'neha.kapoor@crescentfinance.example', contactPhone: '+91 98200 11111', address: 'Bandra Kurla Complex, Mumbai', status: 'active', slaNotes: '99.5% uptime; critical issues answered within 4 business hours', notes: 'Long-standing banking client; two live projects.' },
+  { name: 'Northwind Retail', industry: 'Retail', contactName: 'Arvind Menon', contactEmail: 'arvind.menon@northwindretail.example', contactPhone: '+91 98200 22222', address: 'Indiranagar, Bengaluru', status: 'active', slaNotes: 'Same-day response on checkout issues during sale events', notes: 'Retail chain; checkout rebuild is their flagship project.' },
+  { name: 'Meridian Healthcare', industry: 'Healthcare', contactName: 'Dr. Kavya Reddy', contactEmail: 'kavya.reddy@meridianhealth.example', contactPhone: '+91 98200 33333', address: 'Jubilee Hills, Hyderabad', status: 'active', slaNotes: 'Patient-data issues are P1 with a 2-hour response', notes: 'Hospital group; support dashboard project.' },
+  { name: 'Brightpath Education', industry: 'Education', contactName: 'Suresh Iyer', contactEmail: 'suresh.iyer@brightpath.example', contactPhone: '+91 98200 44444', address: 'FC Road, Pune', status: 'active', slaNotes: 'Response within 1 business day', notes: 'Ed-tech client; LMS and internal wiki projects.' },
+  { name: 'Atlas Logistics', industry: 'Logistics', contactName: 'Fatima Sheikh', contactEmail: 'fatima.sheikh@atlaslogistics.example', contactPhone: '+91 98200 55555', address: 'Vashi, Navi Mumbai', status: 'prospect', slaNotes: '', notes: 'Prospect — fleet tracking pilot went well; field sales app is the first paid engagement.' },
+];
+
+// Project name -> client name. Projects missing here are internal
+// initiatives with no external client (PDF 01 NX-004).
+const PROJECT_CLIENT = {
+  'Mobile Banking App': 'Crescent Finance',
+  'Payroll Automation': 'Crescent Finance',
+  'E-commerce Checkout Rebuild': 'Northwind Retail',
+  'Inventory Management System': 'Northwind Retail',
+  'Customer Support Dashboard': 'Meridian Healthcare',
+  'Learning Management System': 'Brightpath Education',
+  'Internal Wiki & Docs': 'Brightpath Education',
+  'Fleet Tracking Dashboard': 'Atlas Logistics',
+  'Field Sales App': 'Atlas Logistics',
+};
+
+// Employee name -> team name. Every one of the 12 employees belongs to
+// exactly one of the 4 teams.
+const EMPLOYEE_TEAM = {
+  'Priya Sharma': 'Backend',
+  'Aarav Patel': 'Backend',
+  'Meera Nair': 'Backend',
+  'Arjun Mehta': 'Frontend',
+  'Rohan Desai': 'Frontend',
+  'Sana Khan': 'Frontend',
+  'Ritu Kapoor': 'Frontend',
+  'Vikram Rao': 'Quality & Mobile',
+  'Anita Joshi': 'Quality & Mobile',
+  'Karan Singh': 'Quality & Mobile',
+  'Nikhil Verma': 'Data & Platform',
+  'Divya Iyer': 'Data & Platform',
+};
+
+const TEAMS = [
+  { name: 'Backend', description: 'Server-side services, APIs and databases.', leadName: 'Priya Sharma' },
+  { name: 'Frontend', description: 'Web UI, design system and user experience.', leadName: 'Arjun Mehta' },
+  { name: 'Quality & Mobile', description: 'Mobile apps, QA and release testing.', leadName: 'Vikram Rao' },
+  { name: 'Data & Platform', description: 'Analytics, data pipelines and infrastructure.', leadName: 'Nikhil Verma' },
+];
+
 const EMPLOYEES = [
   { name: 'Aarav Patel', email: 'aarav@orion.demo', title: 'Backend Developer', skills: ['Node.js', 'MongoDB'], team: 'Backend' },
   { name: 'Meera Nair', email: 'meera@orion.demo', title: 'Backend Developer', skills: ['Node.js', 'Express'], team: 'Backend' },
@@ -128,6 +186,7 @@ async function seed() {
   await Promise.all([
     User.deleteMany({}), Employee.deleteMany({}), Project.deleteMany({}),
     Task.deleteMany({}), Decision.deleteMany({}), Prediction.deleteMany({}),
+    Client.deleteMany({}), Milestone.deleteMany({}), Team.deleteMany({}),
   ]);
 
   const passwordHash = await bcrypt.hash('orion123', 10);
@@ -147,6 +206,29 @@ async function seed() {
   );
   console.log(`Employees created: ${employees.length}`);
 
+  // NEXUS: clients, then teams (teamId is synced onto employees).
+  const clients = await Client.insertMany(CLIENTS);
+  const clientByName = Object.fromEntries(clients.map((c) => [c.name, c._id]));
+  console.log(`Clients created: ${clients.length}`);
+
+  const employeeByName = Object.fromEntries(employees.map((e) => [e.name, e]));
+  const teams = [];
+  for (const spec of TEAMS) {
+    const members = employees.filter((e) => EMPLOYEE_TEAM[e.name] === spec.name);
+    const team = await Team.create({
+      name: spec.name,
+      description: spec.description,
+      lead: employeeByName[spec.leadName]._id,
+      members: members.map((m) => m._id),
+    });
+    teams.push(team);
+    await Employee.updateMany(
+      { _id: { $in: members.map((m) => m._id) } },
+      { $set: { teamId: team._id } }
+    );
+  }
+  console.log(`Teams created: ${teams.length}`);
+
   // Link the three employee users to their Employee records.
   await User.updateOne({ email: 'aarav@orion.demo' }, { employeeId: employees[0]._id });
   await User.updateOne({ email: 'rohan@orion.demo' }, { employeeId: employees[2]._id });
@@ -157,6 +239,7 @@ async function seed() {
   const rand = mulberry32(7);
   let taskCount = 0;
   let decisionCount = 0;
+  let milestoneCount = 0;
 
   for (let i = 0; i < DETAILED_PROJECTS.length; i++) {
     const spec = DETAILED_PROJECTS[i];
@@ -172,6 +255,7 @@ async function seed() {
       name: spec.name,
       description: `Demo project: ${spec.name}. Seeded history for ORION Phase 1.`,
       managerId: manager._id,
+      clientId: PROJECT_CLIENT[spec.name] ? clientByName[PROJECT_CLIENT[spec.name]] : null,
       team,
       status: spec.status,
       priority: pick(rand, ['medium', 'high', 'medium', 'low']),
@@ -183,6 +267,47 @@ async function seed() {
       delayReason: spec.delayReason,
     });
 
+    // NEXUS: 3 milestones per detailed project. Completed projects have
+    // all 3 completed; live/delayed ones have the first done, the second
+    // in progress and the third planned. One milestone is deliberately
+    // overdue (Customer Support Dashboard, "Core build", target 10 days
+    // ago, still in progress) so the tracker shows an overdue case.
+    const milestoneSpecs = [
+      { title: 'Requirements & design signed off', days: 15, order: 1 },
+      { title: 'Core build complete', days: Math.round(plannedDays * 0.6), order: 2 },
+      { title: 'UAT & go-live', days: plannedDays, order: 3 },
+    ];
+    const milestones = [];
+    for (let m = 0; m < milestoneSpecs.length; m++) {
+      const ms = milestoneSpecs[m];
+      const target = new Date(start);
+      target.setDate(target.getDate() + ms.days);
+      let status = 'planned';
+      if (spec.status === 'completed') status = 'completed';
+      else if (m === 0) status = 'completed';
+      else if (m === 1) status = 'in-progress';
+      if (spec.name === 'Customer Support Dashboard' && m === 1) {
+        target.setTime(Date.now() - 10 * 86400000); // overdue, still in progress
+      } else if (spec.status !== 'completed' && m === 1) {
+        // Live projects are seeded history, so their planned end dates
+        // are in the past — a future target keeps this milestone
+        // in-progress rather than (wrongly) overdue.
+        target.setTime(Date.now() + 7 * 86400000);
+      } else if (spec.status !== 'completed' && m === 2) {
+        target.setTime(Date.now() + 21 * 86400000);
+      }
+      milestones.push(await Milestone.create({
+        projectId: project._id,
+        title: ms.title,
+        description: `${ms.title} — ${spec.name}.`,
+        targetDate: target,
+        status,
+        order: ms.order,
+        completedAt: status === 'completed' ? new Date(target) : null,
+      }));
+    }
+    milestoneCount += milestones.length;
+
     const tasks = spec.tasks.map((title, t) => {
       const done = spec.status === 'completed' || t < Math.floor(spec.tasks.length * 0.6);
       const due = new Date(start);
@@ -190,6 +315,7 @@ async function seed() {
       return {
         projectId: project._id,
         title,
+        milestoneId: milestones[t % milestones.length]._id,
         assignedTo: team[t % team.length],
         status: done ? 'done' : pick(rand, ['todo', 'in-progress', 'in-progress', 'blocked']),
         priority: pick(rand, ['low', 'medium', 'high']),
@@ -219,6 +345,7 @@ async function seed() {
   }
   console.log(`Detailed projects created: ${DETAILED_PROJECTS.length}`);
   console.log(`Tasks created: ${taskCount}`);
+  console.log(`Milestones created: ${milestoneCount}`);
   console.log(`Decisions created: ${decisionCount}`);
 
   // 48 lightweight historical projects (ML training data for Phase 5).

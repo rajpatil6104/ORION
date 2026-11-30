@@ -4,6 +4,13 @@ const taskSchema = new mongoose.Schema(
   {
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true },
     title: { type: String, required: [true, 'Task title is required'], trim: true },
+    description: { type: String, default: '', trim: true },
+    // Milestone this task belongs to (PDF 01 NX-010) — optional.
+    milestoneId: { type: mongoose.Schema.Types.ObjectId, ref: 'Milestone', default: null },
+    // Task dependencies (PDF 01 NX-021): tasks that must finish before
+    // this one can. The 'blocked' status already existed; dependsOn
+    // records *why* a task is blocked.
+    dependsOn: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Task' }],
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
     status: {
       type: String,

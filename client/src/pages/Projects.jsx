@@ -22,6 +22,7 @@ export default function Projects() {
   const statusFilter = searchParams.get('status') || '';
   const [projects, setProjects] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [clients, setClients] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -34,14 +35,16 @@ export default function Projects() {
     startDate: '',
     plannedEndDate: '',
     team: [],
+    clientId: '',
   });
 
   function load() {
     setLoading(true);
-    Promise.all([api.listProjects(statusFilter), api.listEmployees()])
-      .then(([p, e]) => {
+    Promise.all([api.listProjects(statusFilter), api.listEmployees(), api.listClients()])
+      .then(([p, e, c]) => {
         setProjects(p);
         setEmployees(e);
+        setClients(c);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -59,6 +62,7 @@ export default function Projects() {
       startDate: '',
       plannedEndDate: '',
       team: [],
+      clientId: '',
     });
     setShowForm(true);
   }
@@ -73,6 +77,7 @@ export default function Projects() {
       startDate: p.startDate ? p.startDate.slice(0, 10) : '',
       plannedEndDate: p.plannedEndDate ? p.plannedEndDate.slice(0, 10) : '',
       team: (p.team || []).map((t) => t._id || t),
+      clientId: p.clientId?._id || p.clientId || '',
     });
     setShowForm(true);
   }
@@ -81,8 +86,9 @@ export default function Projects() {
     e.preventDefault();
     setError('');
     try {
-      if (editing) await api.updateProject(editing._id, form);
-      else await api.createProject(form);
+      const payload = { ...form, clientId: form.clientId || null };
+      if (editing) await api.updateProject(editing._id, payload);
+      else await api.createProject(payload);
       setShowForm(false);
       load();
     } catch (err) {
@@ -177,6 +183,16 @@ export default function Projects() {
                     onChange={(e) => setForm({ ...form, plannedEndDate: e.target.value })} required />
                 </div>
                 <div className="col-md-6">
+                  <label className="form-label" htmlFor="p-client">Client (leave blank for an internal initiative)</label>
+                  <select id="p-client" className="form-select" value={form.clientId}
+                    onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
+                    <option value="">Internal — no client</option>
+                    {clients.map((c) => (
+                      <option key={c._id} value={c._id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-md-6">
                   <label className="form-label" htmlFor="p-team">Team (hold Ctrl/Cmd to pick several)</label>
                   <select id="p-team" className="form-select" multiple size={4}
                     value={form.team}
@@ -211,7 +227,7 @@ export default function Projects() {
         <div className="table-responsive">
           <table className="table table-hover align-middle">
             <thead>
-              <tr><th>Project</th><th>Status</th><th>Progress</th><th>Dates</th><th>Manager</th><th /></tr>
+              <tr><th>Project</th><th>Client</th><th>Status</th><th>Progress</th><th>Dates</th><th>Manager</th><th /></tr>
             </thead>
             <tbody>
               {projects.map((p) => (
@@ -219,6 +235,9 @@ export default function Projects() {
                   <td>
                     <Link to={`/projects/${p._id}`}>{p.name}</Link>
                     <span className="text-muted small d-block">{p.priority} priority</span>
+                  </td>
+                  <td className="small">
+                    {p.clientId ? <Link to={`/clients/${p.clientId._id}`}>{p.clientId.name}</Link> : 'Internal'}
                   </td>
                   <td><span className={`badge ${STATUS_BADGE[p.status] || 'bg-secondary'}`}>{p.status}</span></td>
                   <td style={{ minWidth: 140 }}>
