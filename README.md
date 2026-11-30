@@ -91,8 +91,28 @@ data.
   - **CONTINUUM page (`/continuum`)** — decision timeline with keyword
     search (title / reason / description), filters by project, category
     and outcome, and a "still waiting for an outcome" shortcut. Click a
-    decision for its full history: reason, decided by, approved by,
-    alternatives considered and outcome notes.
+    decision title to open its detail page.
+  - **Search upgrade — real text search:** `GET /api/decisions/search`
+    now uses the MongoDB text index (`$text` + `$meta: 'textScore'`),
+    so results are ranked by relevance and each carries a `textScore`
+    (`meta.searchMode` is `'text'`; the old regex path runs only if the
+    text index is unavailable, reported as `'regex-fallback'`). The
+    dedicated search page (`/continuum/search`) adds filters for author
+    and date range, shows result counts and relevance scores, and
+    debounces the query at 250ms.
+  - **Decision detail page (`/continuum/:id`)** — full decision, its
+    immutable reason, outcome flow, linked tasks, and similar past
+    cases with citations.
+  - **Citations through Studio:** similar past decisions now carry a
+    citation (`id`, `title`, `projectId`, `projectName`) from
+    `GET /api/decisions/similar/:projectId` and from
+    `POST /api/studio/ask` (`citations` array). Decision Studio renders
+    them as a linked "Sources" list, labelled "AI Synthesis" for LLM
+    answers and "Templated synthesis" otherwise. The citation gate was
+    strengthened: a cited number must actually appear in the supplied
+    project data. When CONTINUUM holds no similar past decision, Studio
+    abstains instead of answering (`abstained: true`, recommendation
+    `null`) — "I don't have a past decision to base this on".
   - **Decision create form** (manager/admin) — title, project, category,
     reason (required), description, alternatives, approver picker. The
     same form is on the project detail Decisions tab, pre-filled with
@@ -108,10 +128,12 @@ data.
     stays honest. A completed or cancelled project with decisions still
     pending shows a closure prompt on its Decisions tab until every
     outcome is filled in.
-  - **New API:** `GET /api/decisions/search?q=&projectId=&category=&outcome=`,
-    `GET /api/decisions/similar/:projectId`,
-    `GET /api/decisions/closure/:projectId`, `GET /api/auth/users`
-    (approver picker), and `?outcome=` filtering on
+  - **New API:** `GET /api/decisions/search?q=&projectId=&category=&outcome=&author=&dateFrom=&dateTo=`
+    (relevance-ranked, `meta: { count, searchMode }`),
+    `GET /api/decisions/similar/:projectId` (each result now carries a
+    `citation`), `GET /api/decisions/:id` (now includes `linkedTasks`
+    and `similarDecisions`), `GET /api/decisions/closure/:projectId`,
+    `GET /api/auth/users` (approver picker), and `?outcome=` filtering on
     `GET /api/decisions`. Postman has a new "CONTINUUM (Phase 3)" folder.
 - **Phase 4 — INSIGHT (Analytics):** the Python analysis service is live.
   - **ml-service (Python + FastAPI + Pandas):** `GET /analyse/delay-causes`
@@ -462,7 +484,7 @@ All routes except register/login sit behind JWT auth:
 | Teams (NEXUS) | `GET / POST /api/teams`, `GET / PUT / DELETE /api/teams/:id`, `POST / DELETE /api/teams/:id/members[/:employeeId]` |
 | Projects | `GET / POST /api/projects`, `GET / PUT / DELETE /api/projects/:id`, `GET /api/projects/:id/timeline` |
 | Tasks | `GET / POST /api/tasks` (filter `?projectId=` / `?assignedTo=` / `?status=` / `?milestoneId=`), `GET / PUT / DELETE /api/tasks/:id` |
-| Decisions | `GET / POST /api/decisions` (filter `?projectId=` / `?category=` / `?outcome=`), `GET / PUT / DELETE /api/decisions/:id`, `GET /api/decisions/search?q=` (keyword search), `GET /api/decisions/similar/:projectId` (similar past cases), `GET /api/decisions/closure/:projectId` (outcomes still pending on a project) |
+| Decisions | `GET / POST /api/decisions` (filter `?projectId=` / `?category=` / `?outcome=`), `GET / PUT / DELETE /api/decisions/:id` (includes `linkedTasks` + `similarDecisions`), `GET /api/decisions/search?q=` (relevance-ranked text search, filters `?author=` / `?dateFrom=` / `?dateTo=`), `GET /api/decisions/similar/:projectId` (similar past cases, each with a `citation`), `GET /api/decisions/closure/:projectId` (outcomes still pending on a project) |
 | INSIGHT | `GET /api/insight/delay-causes`, `GET /api/insight/performance`, `GET /api/insight/resources`, `GET /api/insight/project/:id` — all computed by the Python/Pandas service (ml-service) and proxied by Node; each returns a generated `insight` sentence |
 | FORECAST | `POST /api/forecast/predict/:projectId` (runs the prediction and saves it), `GET /api/forecast/history/:projectId` (saved predictions, newest first), `GET /api/forecast/accuracy` (training metrics + live predicted-vs-actual), `GET /api/forecast/models` (which models are trained) |
 | Decision Studio | `POST /api/studio/ask` (`{projectId, question}` — AI answer or templated fallback), `GET /api/studio/recommendations/:projectId`, `POST /api/studio/simulate` (`{projectId, teamSizeDelta, deadlineDaysDelta, scopeChangesDelta}` — admin/manager only; simulated predictions are not saved) |

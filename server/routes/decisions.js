@@ -1,6 +1,7 @@
 const express = require('express');
 const Decision = require('../models/Decision');
 const Project = require('../models/Project');
+const Task = require('../models/Task');
 const { protect, authorize } = require('../middleware/auth');
 
 const router = express.Router();
@@ -17,13 +18,43 @@ const populateDecision = (query) =>
     .populate('approvedBy', 'name')
     .populate('projectId', 'name status delayReason');
 
-// Shared filter builder for list + search: project / category / outcome.
+// Shared filter builder for list + search: project / category / outcome /
+// author (decidedBy user id) / date range (decision `date`).
 function buildFilter(req) {
   const filter = {};
   if (req.query.projectId) filter.projectId = req.query.projectId;
   if (req.query.category) filter.category = req.query.category;
   if (req.query.outcome) filter.outcome = req.query.outcome;
+  if (req.query.author && /^[a-f0-9]{24}$/i.test(req.query.author)) {
+    filter.decidedBy = req.query.author;
+  }
+  if (req.query.dateFrom || req.query.dateTo) {
+    filter.date = {};
+    if (req.query.dateFrom) filter.date.$gte = new Date(req.query.dateFrom);
+    if (req.query.dateTo) {
+      // Inclusive of the whole "to" day.
+      const to = new Date(req.query.dateTo);
+      to.setHours(23, 59, 59, 999);
+      filter.date.$lte = to;
+    }
+    if (Object.values(filter.date).some((v) => Number.isNaN(v.getTime()))) delete filter.date;
+  }
   return filter;
+}
+
+// Citation shape for a past decision — the stable, linkable identity
+// Studio and the search UI render as a "Sources" entry (PDF 04 §8:
+// retrieval results must carry record ids, not just titles).
+function toCitation(d) {
+  return {
+    id: String(d._id),
+    title: d.title,
+    projectId: d.projectId?._id ? String(d.projectId._id) : d.projectId ? String(d.projectId) : null,
+    projectName: d.projectId?.name || null,
+    category: d.category,
+    outcome: d.outcome,
+    date: d.date,
+  };
 }
 
 // GET /api/decisions — filter with ?projectId= and/or ?category= and/or ?outcome=
@@ -36,20 +67,59 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/decisions/search?q= — keyword search over title, description and
-// reason, combined with the same project / category / outcome filters.
-// Case-insensitive regex matching: deterministic, works on any MongoDB,
-// and needs no vector store or graph database.
+// GET /api/decisions/search?q= — relevance-ranked search over title,
+// description and reason, combined with the project / category / outcome /
+// author / date-range filters.
+//
+// CONTINUUM search upgrade: this now uses the MongoDB text index declared
+// on the Decision model (`{ title: 'text', description: 'text',
+// reason: 'text' }`) via `$text` + `$meta: 'textScore'`, so results come
+// back ranked by relevance with a score per result. The old regex path
+// is kept ONLY as a fallback: if the text index is unavailable (e.g. a
+// fresh in-memory test DB whose indexes have not built yet) MongoDB
+// throws error 27 ("text index required"), and only then do we fall back
+// to case-insensitive regex matching, unranked, and say so in `meta`.
+// `meta.searchMode` is 'text', 'regex-fallback', or 'none' (no query).
 router.get('/search', async (req, res) => {
   try {
     const { q } = req.query;
     const filter = buildFilter(req);
-    if (q && q.trim()) {
-      const regex = new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ title: regex }, { description: regex }, { reason: regex }];
+    const query = (q || '').trim();
+    if (!query) {
+      const decisions = await populateDecision(Decision.find(filter)).sort({ date: -1 });
+      return res.json({ success: true, data: decisions, meta: { count: decisions.length, searchMode: 'none' } });
     }
-    const decisions = await populateDecision(Decision.find(filter)).sort({ date: -1 });
-    return res.json({ success: true, data: decisions });
+
+    let decisions;
+    let searchMode = 'text';
+    try {
+      const textFilter = { ...filter, $text: { $search: query } };
+      const found = await populateDecision(
+        Decision.find(textFilter, { score: { $meta: 'textScore' } })
+      ).sort({ score: { $meta: 'textScore' } }).lean();
+      // `.lean()` keeps the $meta score as a plain number on the
+      // document (a hydrated document exposes it as an object).
+      decisions = found.map((d) => {
+        const obj = { ...d };
+        obj.textScore = typeof d.score === 'number' ? +d.score.toFixed(4) : null;
+        delete obj.score;
+        return obj;
+      });
+    } catch (err) {
+      // 27 = "text index required for $text query". Anything else is a
+      // real failure and must surface as a 500, not a silent fallback.
+      if (err.code !== 27) throw err;
+      searchMode = 'regex-fallback';
+      const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ title: regex }, { description: regex }, { reason: regex }];
+      const found = await populateDecision(Decision.find(filter)).sort({ date: -1 });
+      decisions = found.map((d) => {
+        const obj = d.toObject ? d.toObject() : d;
+        obj.textScore = null;
+        return obj;
+      });
+    }
+    return res.json({ success: true, data: decisions, meta: { count: decisions.length, searchMode } });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }
@@ -103,31 +173,40 @@ function scoreSimilar(candidate, targetCategories, targetDelayCategory, targetKe
   return { score, why };
 }
 
+// Shared similar-cases computation, used by GET /similar/:projectId and
+// by the decision detail view. Returns scored entries shaped as
+// { decision, score, why, citation } — `citation` is the stable,
+// linkable identity (id / title / project) Studio and the UI render
+// as a "Sources" entry.
+async function computeSimilar(project, { limit = 5 } = {}) {
+  const ownDecisions = await Decision.find({ projectId: project._id });
+  const targetCategories = new Set(ownDecisions.map((d) => d.category));
+  const targetDelayCategory = DELAY_REASON_TO_CATEGORY[project.delayReason] || null;
+  const targetKeywords = new Set();
+  ownDecisions.forEach((d) => keywords(`${d.title} ${d.reason}`).forEach((w) => targetKeywords.add(w)));
+  // Also seed keywords from the project itself, so a project with no
+  // decisions yet still gets similar cases from its name/description.
+  keywords(`${project.name} ${project.description}`).forEach((w) => targetKeywords.add(w));
+
+  const candidates = await populateDecision(
+    Decision.find({ projectId: { $ne: project._id } })
+  ).sort({ date: -1 });
+  return candidates
+    .map((d) => {
+      const { score, why } = scoreSimilar(d, targetCategories, targetDelayCategory, targetKeywords);
+      return { decision: d, score, why, citation: toCitation(d) };
+    })
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score || new Date(b.decision.date) - new Date(a.decision.date))
+    .slice(0, limit);
+}
+
 // GET /api/decisions/similar/:projectId — "past cases like this project".
 router.get('/similar/:projectId', async (req, res) => {
   try {
     const project = await Project.findById(req.params.projectId);
     if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
-    const ownDecisions = await Decision.find({ projectId: project._id });
-    const targetCategories = new Set(ownDecisions.map((d) => d.category));
-    const targetDelayCategory = DELAY_REASON_TO_CATEGORY[project.delayReason] || null;
-    const targetKeywords = new Set();
-    ownDecisions.forEach((d) => keywords(`${d.title} ${d.reason}`).forEach((w) => targetKeywords.add(w)));
-    // Also seed keywords from the project itself, so a project with no
-    // decisions yet still gets similar cases from its name/description.
-    keywords(`${project.name} ${project.description}`).forEach((w) => targetKeywords.add(w));
-
-    const candidates = await populateDecision(
-      Decision.find({ projectId: { $ne: project._id } })
-    ).sort({ date: -1 });
-    const scored = candidates
-      .map((d) => {
-        const { score, why } = scoreSimilar(d, targetCategories, targetDelayCategory, targetKeywords);
-        return { decision: d, score, why };
-      })
-      .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score || new Date(b.decision.date) - new Date(a.decision.date))
-      .slice(0, 5);
+    const scored = await computeSimilar(project);
     return res.json({ success: true, data: scored });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
@@ -154,12 +233,23 @@ router.get('/closure/:projectId', async (req, res) => {
   }
 });
 
-// GET /api/decisions/:id
+// GET /api/decisions/:id — detail view data: the decision itself, its
+// linked tasks (populated), and similar past decisions (with citations)
+// so the detail page needs no extra round-trips.
 router.get('/:id', async (req, res) => {
   try {
-    const decision = await populateDecision(Decision.findById(req.params.id));
+    const decision = await populateDecision(Decision.findById(req.params.id))
+      .populate('linkedTaskIds', 'title status projectId');
     if (!decision) return res.status(404).json({ success: false, message: 'Decision not found' });
-    return res.json({ success: true, data: decision });
+    const data = decision.toObject ? decision.toObject() : decision;
+    data.linkedTasks = decision.linkedTaskIds || [];
+    delete data.linkedTaskIds;
+    const project = await Project.findById(decision.projectId?._id || decision.projectId);
+    data.similarDecisions = project
+      ? (await computeSimilar(project, { limit: 3 }))
+          .filter((r) => String(r.decision._id) !== String(decision._id))
+      : [];
+    return res.json({ success: true, data });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Server error — please try again later.' });
   }

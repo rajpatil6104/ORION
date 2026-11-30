@@ -165,18 +165,50 @@ async function templatedRecommendation(ctx) {
   };
 }
 
-function llmCitesData(rec, ctx) {
+/**
+ * llmCitesData — citation gate (strengthened, CONTINUUM upgrade).
+ * The old gate only checked that `why` contained *any* digit. Now the
+ * cited number must actually appear in the supplied context: we collect
+ * every number in the context text (FORECAST probability/days, task
+ * counts) and require at least one number in `why` to be one of them.
+ * The cited past decision must still be named by its title.
+ */
+function llmCitesData(rec, ctx, context) {
   if (!rec || !rec.why) return false;
-  const hasNumber = /\d/.test(rec.why);
+  const contextNumbers = new Set((context.match(/\d+(?:\.\d+)?/g) || []).map(String));
+  const whyNumbers = rec.why.match(/\d+(?:\.\d+)?/g) || [];
+  const hasRealNumber = whyNumbers.some((n) => contextNumbers.has(n));
   const citesDecision = (ctx.similar || []).some(
     (d) => d.title && rec.why.includes(d.title)
   );
-  return hasNumber && (citesDecision || ctx.similar.length === 0);
+  return hasRealNumber && (citesDecision || ctx.similar.length === 0);
 }
 
 async function recommend(projectId, question) {
   const ctx = await buildContext(projectId);
   if (!ctx) return { error: { status: 404, message: 'Project not found' } };
+
+  // Abstention path (PDF 04 §8: abstain when the evidence is absent).
+  // If CONTINUUM holds no similar past decision for this project, there
+  // is nothing to base a recommendation on — say so plainly instead of
+  // letting the templated fallback answer anyway.
+  if (!ctx.similar.length) {
+    return {
+      project: { id: String(ctx.project._id), name: ctx.project.name, status: ctx.project.status },
+      forecast: ctx.forecast,
+      insight: ctx.insight?.insight || null,
+      similarDecisions: [],
+      citations: [],
+      recommendation: null,
+      source: 'abstained',
+      abstained: true,
+      abstentionMessage:
+        "I don't have a past decision to base this on — no similar past decisions are recorded in CONTINUUM for this project. Record a decision first, then ask again.",
+      llmAvailable: llmConfigured(),
+      llmNote: null,
+    };
+  }
+
   const text = contextText(ctx, question);
   let source = 'templated-fallback';
   let llmNote = llmConfigured()
@@ -184,13 +216,22 @@ async function recommend(projectId, question) {
     : 'No LLM API key is set, so this is the templated recommendation (set LLM_API_KEY to enable live AI answers).';
   let recommendation = null;
   const llm = await askLLM({ question, context: text });
-  if (llm && llmCitesData(llm, ctx)) {
+  if (llm && llmCitesData(llm, ctx, text)) {
     recommendation = llm;
     source = 'llm';
     llmNote = null;
   } else {
     recommendation = await templatedRecommendation(ctx);
   }
+  const citations = ctx.similar.map((d) => ({
+    id: String(d._id),
+    title: d.title,
+    projectId: d.projectId?._id ? String(d.projectId._id) : d.projectId ? String(d.projectId) : null,
+    projectName: d.projectId?.name || null,
+    category: d.category,
+    outcome: d.outcome,
+    date: d.date,
+  }));
   return {
     project: { id: String(ctx.project._id), name: ctx.project.name, status: ctx.project.status },
     forecast: ctx.forecast,
@@ -201,10 +242,13 @@ async function recommend(projectId, question) {
       reason: d.reason,
       category: d.category,
       outcome: d.outcome,
+      projectId: d.projectId?._id ? String(d.projectId._id) : d.projectId ? String(d.projectId) : null,
       projectName: d.projectId?.name || null,
     })),
+    citations,
     recommendation,
     source,
+    abstained: false,
     llmAvailable: llmConfigured(),
     llmNote,
   };

@@ -6,6 +6,8 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Continuum from './pages/Continuum';
+import ContinuumSearch from './pages/ContinuumSearch';
+import DecisionDetail from './pages/DecisionDetail';
 import Insight from './pages/Insight';
 import Forecast from './pages/Forecast';
 import DecisionStudio from './pages/DecisionStudio';
@@ -31,6 +33,8 @@ export default function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/continuum" element={<ProtectedRoute><Continuum /></ProtectedRoute>} />
+            <Route path="/continuum/search" element={<ProtectedRoute><ContinuumSearch /></ProtectedRoute>} />
+            <Route path="/continuum/:id" element={<ProtectedRoute><DecisionDetail /></ProtectedRoute>} />
             <Route path="/insight" element={<ProtectedRoute><Insight /></ProtectedRoute>} />
             <Route path="/forecast" element={<ProtectedRoute><Forecast /></ProtectedRoute>} />
             <Route path="/studio" element={<ProtectedRoute><DecisionStudio /></ProtectedRoute>} />

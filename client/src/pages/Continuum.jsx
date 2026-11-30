@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import DecisionForm, { DECISION_CATEGORIES } from '../components/DecisionForm';
@@ -52,11 +53,12 @@ export default function Continuum() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Keyword search is debounced so typing does not fire a request per keystroke.
+  // Keyword search is debounced (250ms, PDF 03 §6.6) so typing does not
+  // fire a request per keystroke.
   useEffect(() => {
     const timer = setTimeout(() => {
       loadDecisions().catch((err) => setError(err.message));
-    }, 300);
+    }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
@@ -128,10 +130,15 @@ export default function Continuum() {
           </>
         }
         actions={canManage ? (
-          <button className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Close form' : '+ Record a decision'}
-          </button>
-        ) : null}
+          <span className="d-flex gap-2">
+            <Link className="btn btn-outline-primary" to="/continuum/search">Search</Link>
+            <button className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
+              {showForm ? 'Close form' : '+ Record a decision'}
+            </button>
+          </span>
+        ) : (
+          <Link className="btn btn-outline-primary" to="/continuum/search">Search</Link>
+        )}
       />
 
       {error && <div className="alert alert-danger">{error}</div>}
@@ -201,7 +208,9 @@ export default function Continuum() {
                   style={{ cursor: 'pointer' }}
                 >
                   <div className="d-flex justify-content-between gap-2">
-                    <strong>{d.title}</strong>
+                    <Link to={`/continuum/${d._id}`} onClick={(e) => e.stopPropagation()}>
+                      <strong>{d.title}</strong>
+                    </Link>
                     <span className={`badge ${outcomeBadge(d.outcome)}`}>{d.outcome}</span>
                   </div>
                   <span className="d-block small text-muted">

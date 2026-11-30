@@ -101,6 +101,20 @@ export const api = {
     const q = new URLSearchParams(params).toString();
     return request(`/decisions/search${q ? `?${q}` : ''}`);
   },
+  // Same search, but with the ranking metadata (`searchMode`, `count`)
+  // the search page shows. `request` only returns `data`, so this uses
+  // a raw fetch and returns the full `{ data, meta }` payload.
+  searchDecisionsWithMeta: async (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    const headers = { 'Content-Type': 'application/json' };
+    if (getToken()) headers.Authorization = `Bearer ${getToken()}`;
+    const res = await fetch(`${API_URL}/decisions/search${q ? `?${q}` : ''}`, { headers });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok || payload.success === false) {
+      throw new Error(payload.message || `Request failed (${res.status})`);
+    }
+    return { results: payload.data || [], meta: payload.meta || { count: 0, searchMode: 'none' } };
+  },
   getDecision: (id) => request(`/decisions/${id}`),
   createDecision: (payload) => request('/decisions', { method: 'POST', body: payload }),
   updateDecision: (id, payload) => request(`/decisions/${id}`, { method: 'PUT', body: payload }),
